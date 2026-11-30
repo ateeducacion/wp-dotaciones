@@ -1,0 +1,22 @@
+{
+  "devDependencies": {
+    "@erseco/code-snippets-client": "0.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@wordpress/env": "^12.2.0",
+    "bootstrap": "5.3.8",
+    "bootstrap-icons": "1.13.2",
+    "jsdom": "^31.0.1",
+    "playwright": "^1.65.1",
+    "vite": "^8.4.0",
+    "vitest": "^5.0.3"
+  },
+  "scripts": {
+    "wp-env": "wp-env",
+    "test:js": "vitest run",
+    "capturas": "node scripts/capturas.mjs",
+    "snippets": "wp-code-snippets --env-file .env"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  }
+}

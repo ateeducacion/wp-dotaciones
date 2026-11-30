@@ -1,0 +1,21 @@
+{
+    "phpVersion": "8.3",
+    "port": 8598,
+    "testsPort": 8599,
+    "config": {
+        "WP_DEBUG": true,
+        "SCRIPT_DEBUG": true,
+        "WP_DEBUG_LOG": true,
+        "WP_DEBUG_DISPLAY": true,
+        "WPLANG": "es_ES"
+    },
+    "plugins": [
+        "https://downloads.wordpress.org/plugin/code-snippets.latest-stable.zip",
+        "https://downloads.wordpress.org/plugin/wpfront-user-role-editor.latest-stable.zip",
+        "https://downloads.wordpress.org/plugin/sql-buddy.latest-stable.zip"
+    ],
+    "mappings": {
+        "wp-content/dot-dev": "./",
+        "wp-content/mu-plugins": "./scripts/mu-plugins"
+    }
+}

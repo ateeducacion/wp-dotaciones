@@ -1,0 +1,48 @@
+---
+name: Limpiar capturas
+
+# La rama `capturas` guarda un `pr-<n>/` por pull request y nadie los borraba:
+# se plantó en sesenta directorios y 332 MB. Publicar como un commit huérfano
+# evita que crezca la historia, pero no el árbol vigente, y quien hace `fetch`
+# de la rama se los trae todos.
+#
+# Va en su propio fichero y no como un job más de `capturas.yml` porque aquel
+# lleva `paths-ignore`: un PR que acabara tocando solo documentación no
+# dispararía la limpieza y dejaría su galería para siempre.
+#
+# El nombre de aquí arriba lo mira `cancelar-al-cerrar.yml` para no cancelar
+# esta ejecución: los dos arrancan con el mismo cierre y en la misma rama, y
+# aquel barre lo que encuentre en marcha. Si se renombra, hay que cambiarlo allí.
+
+on:
+  pull_request:
+    types: [closed]
+
+# Escribe en la rama `capturas` y en ningún otro sitio.
+permissions:
+  contents: write
+
+# Sin `cancel-in-progress`: cerrar dos PR a la vez son dos limpiezas distintas,
+# y la que llegue segunda reintenta sobre la rama ya movida.
+concurrency:
+  group: limpiar-capturas-${{ github.event.pull_request.number }}
+
+jobs:
+  limpiar:
+    # Un fork nunca llegó a publicar galería.
+    if: ${{ !github.event.pull_request.head.repo.fork }}
+    runs-on: ${{ vars.USE_SELFHOSTED_RUNNER == 'true' && 'self-hosted' || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      # La rama base, no la de fusión del pull request: al cerrarse puede haber
+      # desaparecido, y este job lleva `contents: write`, así que el guion que
+      # ejecuta tiene que ser el que se revisó y fusionó.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+
+      - name: Retirar la galería del PR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: scripts/galeria-capturas.sh remove "${PR}"

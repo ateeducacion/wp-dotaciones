@@ -1,0 +1,82 @@
+<?xml version="1.0"?>
+<ruleset name="WordPress Coding Standards for wp-dotaciones">
+    <description>WordPress Coding Standards for the development repository, indented with four spaces.</description>
+
+    <file>snippets</file>
+    <file>scripts</file>
+    <file>src</file>
+    <file>tests</file>
+    <!-- Las herramientas de construcción también son código de este repositorio:
+         el empaquetador decide qué llega a producción. -->
+    <file>build</file>
+    <!-- Generated Code Snippets bundle (edit sources under src/Dot). -->
+    <exclude-pattern>/snippets/.*\.bundle\.php$</exclude-pattern>
+
+    <exclude-pattern>/vendor/*</exclude-pattern>
+    <exclude-pattern>/node_modules/*</exclude-pattern>
+    <exclude-pattern>/wp/*</exclude-pattern>
+
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+
+    <rule ref="WordPress">
+        <!-- Snippets, eval-file scripts and tests do not follow the class-file naming scheme. -->
+        <exclude name="WordPress.Files.FileName"/>
+        <!-- eval-file scripts run in global scope and assign local working variables. -->
+        <exclude name="WordPress.WP.GlobalVariablesOverride"/>
+        <!-- Sangría con cuatro espacios (ADR-0008): se apaga la regla que exige tabuladores. -->
+        <exclude name="Generic.WhiteSpace.DisallowSpaceIndent"/>
+        <exclude name="Universal.WhiteSpace.PrecisionAlignment"/>
+    </rule>
+
+    <!-- Y se exige lo contrario: espacios, nunca tabuladores, de cuatro en cuatro. -->
+    <rule ref="Generic.WhiteSpace.DisallowTabIndent"/>
+    <rule ref="Generic.WhiteSpace.ScopeIndent">
+        <properties>
+            <property name="indent" value="4"/>
+            <property name="tabIndent" value="false"/>
+        </properties>
+    </rule>
+    <rule ref="WordPress.Arrays.ArrayIndentation">
+        <properties>
+            <property name="tabIndent" value="false"/>
+        </properties>
+    </rule>
+    <rule ref="PEAR.Functions.FunctionCallSignature">
+        <properties>
+            <property name="indent" value="4"/>
+        </properties>
+    </rule>
+
+    <!--
+    Las herramientas de `build/` corren desde la línea de órdenes, fuera de
+    WordPress: no hay `WP_Filesystem` que valga, así que esas reglas se apagan
+    solo ahí.
+    -->
+    <rule ref="WordPress.WP.AlternativeFunctions">
+        <exclude-pattern>/build/*</exclude-pattern>
+    </rule>
+    <!-- `var_export()` en el empaquetador serializa los assets inlineados. -->
+    <rule ref="WordPress.PHP.DevelopmentFunctions.error_log_var_export">
+        <exclude-pattern>/build/*</exclude-pattern>
+    </rule>
+
+    <!-- Capacidades propias del aplicativo y `switch_users` (WPFront, solo desarrollo). -->
+    <rule ref="WordPress.WP.Capabilities">
+        <properties>
+            <property name="custom_capabilities" type="array">
+                <element value="dot_view_own_centre"/>
+                <element value="dot_view_cep_centres"/>
+                <element value="dot_view_all"/>
+                <element value="dot_sync"/>
+                <element value="dot_manage_settings"/>
+                <element value="switch_users"/>
+            </property>
+        </properties>
+    </rule>
+
+    <!-- PHP compatibility: the code must run on PHP 8.1 or newer. -->
+    <config name="testVersion" value="8.1-"/>
+    <rule ref="PHPCompatibilityWP"/>
+</ruleset>
