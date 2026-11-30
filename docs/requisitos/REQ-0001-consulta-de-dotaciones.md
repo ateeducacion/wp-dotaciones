@@ -45,19 +45,22 @@ identificar el centro o el CEP de una persona, no ve ninguno.
 
 - **R1.** Título «Consulta de dotaciones — ACT1», una frase sobre la finalidad y
   la fecha de la última actualización de los datos.
-- **R2.** Lista de los centros del ámbito con nombre, código, municipio, isla,
-  CEP y cuántos tipos de material tiene asignados.
+- **R2.** Tabla de los centros del ámbito: una fila por centro y una columna
+  por material, con la cantidad de cada uno. En pantallas estrechas, la lista
+  de centros con su resumen (ADR-0015).
 - **R3.** Buscador por nombre, código o municipio, sin distinguir mayúsculas ni
-  tildes.
-- **R4.** Filtro por CEP y por isla, solo cuando el ámbito tiene más de uno.
-- **R5.** Resumen: centros del ámbito, cuántos tienen material y cuántos tipos
-  de material tiene la actuación. No se suman unidades de materiales distintos.
-- **R6.** Paginación a partir de 25 centros.
-- **R7.** Ficha del centro: código, nombre, etapa, municipio, isla, CEP de
-  referencia, actuación y la tabla de materiales con modelo, lote, estado y
-  cantidad, y el criterio de reparto desplegable.
-- **R8.** «0» (no se le asigna) y «Sin dato» (la hoja no lo indica) se
-  distinguen.
+  tildes, que autocompleta con los centros del ámbito.
+- **R4.** Filtro por CEP, por isla y por municipio, solo cuando el ámbito tiene
+  más de uno; y por material, que deja los centros que lo reciben.
+- **R5.** Total de cada material entre los centros que se muestran. No se suman
+  unidades de materiales distintos.
+- **R6.** La lista sale entera, sin paginar.
+- **R7.** Ficha del centro: código, municipio, isla y CEP de referencia bajo el
+  nombre; una tarjeta por material que recibe, con la cantidad, el modelo, el
+  estado y el criterio de reparto desplegable; y, aparte, los materiales de la
+  actuación que no se le asignan.
+- **R8.** «0» (no se le asigna) y sin dato (la hoja no lo indica) se
+  distinguen; lo segundo solo se dice cuando ocurre.
 - **R9.** Quien solo tiene un centro entra directamente en su ficha.
 - **R10.** Pedir por la URL un centro fuera del ámbito da el mismo aviso que
   pedir uno que no existe, y nunca sus datos.

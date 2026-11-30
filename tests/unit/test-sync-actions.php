@@ -10,7 +10,7 @@ use Dot\Admin\AdminPage;
 use Dot\Admin\UserFields;
 use Dot\PublicFront\SyncActions;
 use Dot\PublicFront\SyncPanel;
-use Dot\PublicFront\Views;
+use Dot\PublicFront\SyncViews;
 use Dot\Repository\Store;
 use Dot\Source\DemoSource;
 use Dot\Sync\Settings;
@@ -149,7 +149,7 @@ class Test_Sync_Actions extends WP_UnitTestCase {
         $pending = Store::pending();
         $this->assertNotNull( $pending, 'la demostración quita casi todos: pide confirmación' );
 
-        $html = Views::sync_panel( SyncPanel::model( $user, home_url( '/dotaciones/' ) ), true );
+        $html = SyncViews::panel( SyncPanel::model( $user, home_url( '/dotaciones/' ) ), true );
         $this->assertStringContainsString( 'Confirmar y publicar', $html );
         $this->assertStringContainsString( 'value="' . $pending['token'] . '"', $html );
 
@@ -240,7 +240,7 @@ class Test_Sync_Actions extends WP_UnitTestCase {
         $this->assertStringNotContainsString( 'PRIVATE KEY', $form );
         $this->assertStringNotContainsString( substr( preg_replace( '/-----[^-]+-----|\s/', '', $pem ), 10, 40 ), $form );
 
-        $panel = Views::sync_panel( SyncPanel::model( $manager, home_url() ), true );
+        $panel = SyncViews::panel( SyncPanel::model( $manager, home_url() ), true );
         $this->assertStringContainsString( 'Sincronizar dotaciones', $panel, 'con la conexión lista sale el botón' );
         $this->assertStringNotContainsString( 'PRIVATE KEY', $panel );
     }

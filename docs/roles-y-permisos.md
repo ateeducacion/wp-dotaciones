@@ -56,15 +56,25 @@ Es el requisito más importante (ADR-0014):
 | Formularios de sincronización | `admin-post.php`, solo con sesión, nonce y `dot_sync` |
 | Ajustes de la fuente | nonce y `dot_manage_settings` |
 | CEP de referencia en el perfil | nonce, `dot_manage_settings` y `edit_user` |
-| Código de centro y CEP de la cuenta | `CentreLock`: solo inicio de sesión, procesos sin sesión o administración |
+| Listas de mentorías y asesorías | nonce y `dot_manage_settings` |
+| Código de centro, CEP y marca de la lista de altas | `CentreLock`: solo inicio de sesión, procesos sin sesión o administración |
 | REST, AJAX, feeds, sitemaps, búsqueda | No existen: las dotaciones no son contenido de WordPress |
 | Cachés | Página `private, no-store`, `DONOTCACHEPAGE` y `noindex` |
 
 ## Asignar perfiles en el sitio
 
-- Con los roles propios: dar a cada persona el rol en Usuarios (o con el
-  editor de roles).
-- Con roles que ya existen: un snippet de despliegue con
+ADR-0016:
+
+- **Equipos directivos**: los da y los retira un snippet de despliegue que
+  consulta el directorio corporativo al iniciar sesión, y que escribe el
+  código de centro. No está en este repositorio.
+- **Mentorías y asesorías, de golpe**: en Herramientas → Dotaciones →
+  «Mentorías y asesorías», una línea por persona con su usuario de inicio de
+  sesión y, si hace falta, el código de su CEP (`usuario;90700001`). Reciben el
+  perfil la próxima vez que entran, aunque todavía no tengan cuenta en el
+  sitio, y lo pierden al salir de la lista.
+- **A mano**: dar a una persona el rol en Usuarios y, si el centro de su cuenta
+  no es su CEP, fijar el «CEP de referencia» en su perfil (sección
+  «Dotaciones»). Las listas no tocan los perfiles dados así.
+- **Con roles que ya existen**: un snippet de despliegue con
   `add_filter( 'dot_role_caps', … )`.
-- Mentorías y asesorías cuyo centro de cuenta no sea su CEP: fijar el «CEP de
-  referencia» en su perfil (sección «Dotaciones»).

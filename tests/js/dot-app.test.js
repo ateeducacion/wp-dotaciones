@@ -64,6 +64,15 @@ describe( 'filtrar la lista mientras se escribe', () => {
         expect( visible() ).toBe( 3 );
     } );
 
+    it( 'esconde los totales mientras se busca por texto', async () => {
+        page( LIST.replace( '</tbody>', '</tbody><tfoot><tr><td>6</td></tr></tfoot>' ) );
+        await load();
+        type( 'costa' );
+        expect( document.querySelector( 'tfoot' ).hidden ).toBe( true );
+        type( '' );
+        expect( document.querySelector( 'tfoot' ).hidden ).toBe( false );
+    } );
+
     it( 'no hace nada si falta la tabla o no es el buscador', async () => {
         page( '<input id="q" data-dot-live-filter="no-existe"><input id="otro">' );
         await load();

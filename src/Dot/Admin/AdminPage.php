@@ -9,8 +9,11 @@ namespace Dot\Admin;
 
 use Dot\Access\Capabilities;
 use Dot\Access\Guard;
+use Dot\Access\Roster;
+use Dot\Access\UserScope;
 use Dot\PublicFront\Assets;
 use Dot\PublicFront\SyncPanel;
+use Dot\PublicFront\SyncViews;
 use Dot\PublicFront\Views;
 use Dot\Sync\Settings;
 
@@ -19,12 +22,14 @@ use Dot\Sync\Settings;
  * tiene lo mismo que el panel de la página pública. Debajo, solo para la
  * administración, los ajustes de la fuente: la hoja, la pestaña, el programa
  * y la credencial de la cuenta de servicio, que se escribe y no se vuelve a
- * enseñar.
+ * enseñar; y las listas con las que se da de alta de golpe a mentorías y
+ * asesorías (ADR-0016).
  */
 final class AdminPage {
 
-    public const SLUG  = 'dot-dotaciones';
-    public const NONCE = 'dot_save_settings';
+    public const SLUG         = 'dot-dotaciones';
+    public const NONCE        = 'dot_save_settings';
+    public const ROSTER_NONCE = 'dot_save_roster';
 
     /**
      * Hook the screen and the settings handler.
@@ -34,6 +39,7 @@ final class AdminPage {
     public static function register(): void {
         add_action( 'admin_menu', array( self::class, 'menu' ) );
         add_action( 'admin_post_' . self::NONCE, array( self::class, 'save' ) );
+        add_action( 'admin_post_' . self::ROSTER_NONCE, array( self::class, 'save_roster' ) );
     }
 
     /**
@@ -64,9 +70,10 @@ final class AdminPage {
         }
         $back = admin_url( 'tools.php?page=' . self::SLUG );
         echo '<div class="wrap"><h1>Dotaciones</h1><div class="dot-app dot-admin">';
-        echo Views::sync_panel( SyncPanel::model( $user_id, $back ), false ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Views escapa cada valor al escribirlo.
+        echo SyncViews::panel( SyncPanel::model( $user_id, $back ), false ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SyncViews escapa cada valor al escribirlo.
         if ( Guard::can_manage( $user_id ) ) {
             echo self::settings_form( $back ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- se escapa dentro.
+            echo self::roster_form( $back ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- se escapa dentro.
         }
         echo '</div></div>';
     }
@@ -138,6 +145,75 @@ final class AdminPage {
             wp_die( esc_html( 'No tiene permiso para cambiar estos ajustes.' ), '', array( 'response' => 403 ) );
         }
         set_transient( 'dot_settings_errors_' . $user_id, Settings::save( $post ), 300 );
+        return wp_validate_redirect( esc_url_raw( (string) ( $post['dot_back'] ?? '' ) ), admin_url( 'tools.php?page=' . self::SLUG ) );
+    }
+
+    /**
+     * The lists that enrol mentors and advisers.
+     *
+     * @param string $back Return URL.
+     * @return string
+     */
+    public static function roster_form( string $back ): string {
+        $result = get_transient( 'dot_roster_result_' . get_current_user_id() );
+        delete_transient( 'dot_roster_result_' . get_current_user_id() );
+
+        $html = '<section class="dot-manage" aria-labelledby="dot-roster-title"><h2 id="dot-roster-title">Mentorías y asesorías</h2>';
+        if ( is_array( $result ) ) {
+            $discarded = (int) $result['discarded'];
+            $text      = 'Listas guardadas: ' . (int) $result['kept'] . ' personas.';
+            if ( $discarded ) {
+                $text .= ' ' . ( 1 === $discarded ? '1 línea descartada' : $discarded . ' líneas descartadas' ) . ' por no tener la forma «usuario» o «usuario;código de ocho cifras», o por repetir usuario.';
+            }
+            $html .= Views::notice( $discarded ? 'warning' : 'success', $text );
+        }
+        $html .= '<p>Una línea por persona: el usuario con el que inicia sesión y, si hace falta, el código de su CEP de referencia, separados por punto y coma (<code>usuario;90700001</code>). Quien esté en una lista recibe ese perfil la próxima vez que entre, aunque todavía no tenga cuenta en este sitio; quien salga de ella lo pierde. Sin código vale el CEP de su cuenta. Los perfiles dados a mano en Usuarios no se tocan.</p>';
+        $html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+        $html .= '<input type="hidden" name="action" value="' . esc_attr( self::ROSTER_NONCE ) . '">' . wp_nonce_field( self::ROSTER_NONCE, '_wpnonce', false, false );
+        $html .= '<input type="hidden" name="dot_back" value="' . esc_attr( $back ) . '">';
+        $html .= '<table class="form-table" role="presentation"><tbody>';
+        foreach ( array(
+            'roster_mentor'  => 'Mentorías',
+            'roster_adviser' => 'Asesorías de CEP',
+        ) as $field => $label ) {
+            $html .= self::row( 'dot-' . $field, $label, '<textarea class="large-text code" rows="8" id="dot-' . esc_attr( $field ) . '" name="' . esc_attr( $field ) . '" autocomplete="off" spellcheck="false">' . esc_textarea( Roster::text( Roster::ROLES[ $field ] ) ) . '</textarea>' );
+        }
+        $html .= '</tbody></table>';
+        $ceps  = UserScope::known_ceps();
+        if ( $ceps ) {
+            $html .= '<details><summary>Códigos de los CEP de la hoja</summary><ul>';
+            foreach ( $ceps as $code => $name ) {
+                $html .= '<li><code>' . esc_html( (string) $code ) . '</code> ' . esc_html( $name ) . '</li>';
+            }
+            $html .= '</ul></details>';
+        }
+        return $html . '<p><button type="submit" class="button button-primary">Guardar listas</button></p></form></section>';
+    }
+
+    /**
+     * Save the lists form.
+     *
+     * @return void
+     */
+    public static function save_roster(): void {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- se comprueba en handle_roster().
+        $post = wp_unslash( $_POST );
+        wp_safe_redirect( self::handle_roster( is_array( $post ) ? $post : array(), get_current_user_id() ) );
+        exit;
+    }
+
+    /**
+     * Validate and store the lists; return where to go.
+     *
+     * @param array<string, mixed> $post    Unslashed POST data.
+     * @param int                  $user_id Current user.
+     * @return string
+     */
+    public static function handle_roster( array $post, int $user_id ): string {
+        if ( ! wp_verify_nonce( (string) ( $post['_wpnonce'] ?? '' ), self::ROSTER_NONCE ) || ! Guard::can_manage( $user_id ) ) {
+            wp_die( esc_html( 'No tiene permiso para cambiar estas listas.' ), '', array( 'response' => 403 ) );
+        }
+        set_transient( 'dot_roster_result_' . $user_id, Roster::save( $post ), 300 );
         return wp_validate_redirect( esc_url_raw( (string) ( $post['dot_back'] ?? '' ) ), admin_url( 'tools.php?page=' . self::SLUG ) );
     }
 

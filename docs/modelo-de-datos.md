@@ -73,12 +73,19 @@ se invalida si lo publicado cambia.
 `client_email`, `private_key` y `private_key_id`). Las constantes
 `DOT_GOOGLE_SPREADSHEET_ID` y `DOT_GOOGLE_SERVICE_ACCOUNT` mandan si existen.
 
+## `dot_roster` — listas de altas
+
+Usuario de inicio de sesión => `role` (`dot_mentor` o `dot_cep_adviser`) y
+`cep` (ocho cifras, o '' para el de su cuenta). Con autocarga: es pequeña y se
+consulta en cada visita con sesión (ADR-0016).
+
 ## Datos de las personas
 
 | Dato | Dónde | Alcance |
 |---|---|---|
 | Código de centro | meta de usuario `codigo` (configurable) | Toda la red; lo escribe el inicio de sesión |
-| CEP de referencia fijado a mano | opción de usuario `dot_cep_code` (`update_user_option`) | Este sitio |
+| CEP de referencia fijado a mano o por la lista de altas | opción de usuario `dot_cep_code` (`update_user_option`) | Este sitio |
+| Perfil que le dio la lista de altas | opción de usuario `dot_roster_role` | Este sitio |
 | Aviso tras una sincronización | transitorio `dot_notice_<id>` | Cinco minutos |
 
 No se importa ningún dato de personas de la hoja.

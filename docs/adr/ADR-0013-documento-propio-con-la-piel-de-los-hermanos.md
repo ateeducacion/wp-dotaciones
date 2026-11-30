@@ -84,3 +84,8 @@ sitio entero ni chocar con su Bootstrap?
 
 - Sin sesión, la página lleva al inicio de sesión del sitio (CAS en el
   destino) y vuelve.
+
+## Adenda (2026-11-30)
+
+La pestaña «Ayuda» se retira y, con una sola sección, no se pintan pestañas:
+ver [ADR-0015](ADR-0015-la-consulta-es-una-tabla-de-centros-por-materiales.md).

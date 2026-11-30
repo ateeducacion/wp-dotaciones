@@ -54,8 +54,8 @@ Active» vuelve a la administración.
 ## Uso
 
 - **Shortcode:** `[dot_allocations]` en una página. Esa página se sirve con la
-  cabecera, el perfil de la cuenta y sus pestañas: la consulta,
-  «Sincronización» (coordinación) y «Ayuda».
+  cabecera y el perfil de la cuenta; quien coordina tiene además la pestaña
+  «Sincronización».
 - **Sincronizar:** botón de sincronización en la propia página o en el
   escritorio; o subir el CSV de la pestaña. Ver la
   [guía para responsables](docs/guia-responsables.md).

@@ -36,10 +36,12 @@
 | `Access/UserScope.php` | Centro y CEP de una persona (ADR-0010) |
 | `Access/Guard.php` | La única guarda |
 | `Access/CentreLock.php` | Nadie cambia su propio centro ni su CEP (ADR-0014) |
+| `Access/Roster.php` | Las listas que dan de alta a mentorías y asesorías (ADR-0016) |
 | `PublicFront/Assets.php` | CSS y JS inlineados en el bundle |
 | `PublicFront/SyncPanel.php` | Modelo del panel de sincronización |
 | `PublicFront/SyncActions.php` | Los cuatro formularios |
-| `PublicFront/Views.php` | Todo el HTML |
+| `PublicFront/Views.php` | El HTML de la consulta: la tabla de centros por materiales y la ficha (ADR-0015) |
+| `PublicFront/SyncViews.php` | El HTML del panel de sincronización |
 | `PublicFront/Page.php` | El shortcode, la protección de la página y el modelo |
 | `PublicFront/Screen.php` | El documento propio: cabecera, cuenta, pestañas, barra de WordPress (ADR-0013) |
 | `Admin/AdminPage.php` | Herramientas → Dotaciones |

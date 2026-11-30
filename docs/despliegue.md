@@ -69,6 +69,9 @@ Con la autorización por escrito:
 2. Crear una página con el shortcode `[dot_allocations]`.
 3. La administración configura la hoja en Herramientas → Dotaciones.
 4. Un responsable sincroniza.
+5. Perfiles (ADR-0016): el snippet del directorio corporativo para los equipos
+   directivos, que no está en este repositorio, y las listas de «Mentorías y
+   asesorías» en Herramientas → Dotaciones.
 
 ## 7. Verificación funcional
 
@@ -90,7 +93,8 @@ Con una cuenta de cada perfil:
   .local/backups/…`.
 - Las opciones `dot_snapshot`, `dot_pending_snapshot`, `dot_sync_status`,
   `dot_sync_lock` y `dot_source_settings` se pueden borrar sin afectar a nada
-  más.
+  más. `dot_roster` son las listas de altas: vaciarlas retira esos perfiles en
+  la siguiente visita de cada persona.
 
 ## Otros snippets del sitio de destino
 

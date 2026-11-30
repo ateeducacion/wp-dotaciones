@@ -40,3 +40,5 @@ despliega y vive en `.local/`.
 | [ADR-0012](ADR-0012-cadenas-en-castellano-sin-funciones-de-traduccion.md) | Cadenas de la interfaz en castellano, sin funciones de traducción | Propuesta |
 | [ADR-0013](ADR-0013-documento-propio-con-la-piel-de-los-hermanos.md) | La página del aplicativo es un documento propio con la piel de los hermanos | Propuesta |
 | [ADR-0014](ADR-0014-nadie-puede-cambiar-su-propio-ambito.md) | Un centro nunca ve otro: nadie puede cambiar el dato que decide su ámbito | Propuesta |
+| [ADR-0015](ADR-0015-la-consulta-es-una-tabla-de-centros-por-materiales.md) | La consulta es una tabla de centros por materiales; la ficha, una tarjeta por material | Propuesta |
+| [ADR-0016](ADR-0016-altas-por-el-directorio-y-por-listas.md) | Las direcciones reciben su perfil del directorio corporativo; mentorías y asesorías, de dos listas | Propuesta |

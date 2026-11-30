@@ -30,25 +30,21 @@ class Test_Screen extends WP_UnitTestCase {
      * Each profile gets its own tabs, in order.
      */
     public function test_tabs_by_profile() {
-        $this->assertSame( array( 'consulta', 'sincronizacion', 'ayuda' ), array_keys( Screen::tabs( $this->person( 'administrator' ) ) ) );
+        $this->assertSame( array( 'consulta', 'sincronizacion' ), array_keys( Screen::tabs( $this->person( 'administrator' ) ) ) );
         $this->assertSame(
             array(
                 'consulta'       => 'Todos los centros',
                 'sincronizacion' => 'Sincronización',
-                'ayuda'          => 'Ayuda',
             ),
             Screen::tabs( $this->person( 'dot_programme_manager' ) )
         );
         $this->assertSame(
-            array(
-                'consulta' => 'Centros de mi CEP',
-                'ayuda'    => 'Ayuda',
-            ),
+            array( 'consulta' => 'Centros de mi CEP' ),
             Screen::tabs( $this->person( 'dot_mentor', '', '90700001' ) )
         );
         $this->assertSame( 'Centros de mi CEP', Screen::tabs( $this->person( 'dot_cep_adviser' ) )['consulta'] );
         $this->assertSame( 'Mi centro', Screen::tabs( $this->person( 'dot_school_head', '90000001' ) )['consulta'] );
-        $this->assertSame( array( 'ayuda' => 'Ayuda' ), Screen::tabs( $this->person( 'subscriber' ) ) );
+        $this->assertSame( array(), Screen::tabs( $this->person( 'subscriber' ) ), 'sin pestaña de ayuda: la pantalla se explica sola' );
     }
 
     /**
@@ -60,7 +56,8 @@ class Test_Screen extends WP_UnitTestCase {
 
         $this->assertSame( 'consulta', $screen['tab'] );
         $this->assertStringNotContainsString( 'Subir un CSV', $screen['body'] );
-        $this->assertSame( 'ayuda', Screen::tab( $this->person( 'subscriber' ), 'consulta' ) );
+        $this->assertSame( 'consulta', Screen::tab( $mentor, 'ayuda' ) );
+        $this->assertSame( '', Screen::tab( $this->person( 'subscriber' ), 'consulta' ) );
     }
 
     /**
@@ -77,25 +74,18 @@ class Test_Screen extends WP_UnitTestCase {
 
         $centre = Screen::screen( $manager, array( 'centro' => '90000002' ), self::BASE );
         $this->assertSame( 'CENTRO BETA', $centre['title'] );
+        $this->assertStringContainsString( '90000002 · MUNICIPIO A, ISLA UNO · CEP EJEMPLO NORTE', $centre['subtitle'] );
 
         $sync = Screen::screen( $manager, array( Screen::ARG_TAB => 'sincronizacion' ), self::BASE );
         $this->assertSame( 'Sincronización', $sync['title'] );
         $this->assertStringContainsString( 'Subir un CSV', $sync['body'] );
         $this->assertStringContainsString( 'dot_tab=sincronizacion', $sync['body'], 'vuelve a su pestaña tras sincronizar' );
 
-        $help = Screen::screen( $this->person( 'dot_mentor', '', '90700002' ), array( Screen::ARG_TAB => 'ayuda' ), self::BASE );
-        $this->assertStringContainsString( 'CEP EJEMPLO SUR', $help['body'] );
-        $this->assertStringContainsString( 'Sin dato', $help['body'] );
-    }
+        $this->assertStringContainsString( '¿Algo no cuadra?', $list['body'], 'lo que decía la ayuda, al pie' );
 
-    /**
-     * What each profile is told it sees.
-     */
-    public function test_scope_summary() {
-        $this->assertStringContainsString( 'todos los centros', Screen::scope_summary( $this->person( 'dot_programme_manager' ) ) );
-        $this->assertStringContainsString( '90000001', Screen::scope_summary( $this->person( 'dot_school_head', '90000001' ) ) );
-        $this->assertStringContainsString( 'no tiene ninguno asignado', Screen::scope_summary( $this->person( 'dot_mentor' ) ) );
-        $this->assertStringContainsString( 'no tiene permiso', Screen::scope_summary( $this->person( 'subscriber' ) ) );
+        $nobody = Screen::screen( $this->person( 'subscriber' ), array(), self::BASE );
+        $this->assertSame( Screen::APP_NAME, $nobody['title'], 'sin perfil no hay «Mi centro» que titular' );
+        $this->assertStringContainsString( 'no tiene permiso', $nobody['body'] );
     }
 
     /**
@@ -117,14 +107,21 @@ class Test_Screen extends WP_UnitTestCase {
         $this->assertStringContainsString( 'class="dot-top"', $html );
         $this->assertStringContainsString( Screen::APP_NAME, $html );
         $this->assertStringContainsString( '<strong>Mentoría de Ejemplo</strong><small>Mentoría</small>', $html );
-        $this->assertStringContainsString( 'aria-current="page" href="http://example.org/dotaciones/">Centros de mi CEP</a>', $html );
-        $this->assertStringContainsString( 'dotaciones/?dot_tab=ayuda', $html );
+        $this->assertStringContainsString( '<h1 class="dot-h1">Centros de mi CEP</h1>', $html );
+        $this->assertStringNotContainsString( 'class="dot-nav"', $html, 'con una sola sección no hay pestañas' );
+        $this->assertStringNotContainsString( 'dot_tab=', $html );
         $this->assertStringNotContainsString( 'Sincronización', $html );
         $this->assertStringContainsString( 'noindex', $html );
         $this->assertStringContainsString( 'integrity="sha384-', $html, 'Bootstrap con SRI' );
         $this->assertStringContainsString( 'CENTRO GAMMA', $html );
         $this->assertStringNotContainsString( 'CENTRO THETA', $html );
         $this->assertStringNotContainsString( 'Escritorio', $html, 'el menú de la cuenta no ofrece el escritorio a quien no administra' );
+
+        $manager = $this->person( 'dot_programme_manager' );
+        wp_set_current_user( $manager );
+        $html = Screen::document( Screen::screen( $manager, array(), self::BASE ), self::BASE );
+        $this->assertStringContainsString( 'class="dot-nav"', $html );
+        $this->assertStringContainsString( 'dotaciones/?dot_tab=sincronizacion', $html );
     }
 
     /**

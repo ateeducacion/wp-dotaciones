@@ -33,14 +33,14 @@ const SIZES = {
 // Qué ve cada perfil y qué no puede ver (nombres inventados de la demostración).
 const PROFILES = [
     { login: 'direccion', title: 'Equipo directivo', sees: [ 'CENTRO ALFA' ], never: [ 'CENTRO BETA', 'CENTRO THETA' ], tryCentre: '90000002' },
-    { login: 'mentoria', title: 'Mentoría', sees: [ 'CENTRO BETA' ], never: [ 'CENTRO ÉPSILON', 'CENTRO THETA' ], tryCentre: '90000008', open: '90000002', tabs: [ 'ayuda', 'sincronizacion' ] },
+    { login: 'mentoria', title: 'Mentoría', sees: [ 'CENTRO BETA' ], never: [ 'CENTRO ÉPSILON', 'CENTRO THETA' ], tryCentre: '90000008', open: '90000002', material: 'L5P1', tabs: [ 'sincronizacion' ] },
     { login: 'mentoria2', title: 'Mentoría con el CEP asignado en su perfil', sees: [ 'CENTRO THETA' ], never: [ 'CENTRO ALFA' ] },
     { login: 'asesoria', title: 'Asesoría de CEP', sees: [ 'CENTRO ÉPSILON' ], never: [ 'CENTRO ALFA', 'CENTRO IOTA' ] },
-    { login: 'responsable', title: 'Responsable del programa', sees: [ 'CENTRO ALFA', 'CENTRO IOTA' ], never: [], open: '90000007', tabs: [ 'sincronizacion', 'ayuda' ], search: 'iota' },
+    { login: 'responsable', title: 'Responsable del programa', sees: [ 'CENTRO ALFA', 'CENTRO IOTA' ], never: [], open: '90000007', tabs: [ 'sincronizacion' ], search: 'iota' },
     { login: 'sinpermisos', title: 'Cuenta sin permisos', sees: [ 'no tiene permiso' ], never: [ 'CENTRO ALFA' ], tryCentre: '90000001' },
 ];
 
-const TAB_NAMES = { sincronizacion: 'Sincronización', ayuda: 'Ayuda' };
+const TAB_NAMES = { sincronizacion: 'Sincronización' };
 
 const only = process.env.ONLY;
 const sizes = Object.entries( SIZES ).filter( ( [ name ] ) => ! only || name === only );
@@ -58,7 +58,8 @@ async function login( page, user ) {
  * Comprueba lo que se ve y lo que no; devuelve el error o ''.
  */
 async function check( page, profile, where ) {
-    const text = await page.locator( '#dot-app' ).innerText().catch( () => '' );
+    // El nombre del centro va en el título, fuera de #dot-app.
+    const text = ( await page.locator( '.dot-head, #dot-app' ).allInnerTexts().catch( () => [] ) ).join( '\n' );
     const html = await page.content();
     const errors = [];
     for ( const expected of profile.sees ) {
@@ -134,6 +135,11 @@ try {
             if ( profile.open ) {
                 await page.goto( `${ APP }?centro=${ profile.open }`, { waitUntil: 'networkidle' } );
                 await shot( page, { name: `${ profile.login }-ficha`, chapter, title: 'Ficha de un centro', note: 'el material asignado', screen } );
+            }
+            if ( profile.material ) {
+                await page.goto( `${ APP }?material=${ profile.material }`, { waitUntil: 'networkidle' } );
+                error = await check( page, profile, `?material=${ profile.material }` );
+                await shot( page, { name: `${ profile.login }-material`, chapter, title: 'Centros que reciben un material', note: 'solo los de su ámbito', screen, error } );
             }
             if ( profile.search ) {
                 await page.goto( `${ APP }?q=${ profile.search }`, { waitUntil: 'networkidle' } );

@@ -8,14 +8,16 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
-## [0.1.0] — 2026-11-30
+## [0.0.1] — 2026-11-30
 
 ### Añadido
 
-- **La apariencia de los aplicativos hermanos**: cabecera con el nombre del aplicativo, menú de la cuenta con su perfil, pestañas (la consulta, «Sincronización» y «Ayuda»), título y pie
+- **La apariencia de los aplicativos hermanos**: cabecera con el nombre del aplicativo, menú de la cuenta con su perfil, pestañas para quien coordina (la consulta y «Sincronización»), título y pie
 - **Un centro no puede consultar otro**: nadie puede cambiar su propio centro ni su CEP de referencia desde su perfil ni con un formulario
 - **Ver como otro perfil** desde la propia vista: la administración cambia de usuario en la barra de arriba y vuelve
-- **Consulta de dotaciones de la actuación**: cada perfil ve solo los centros de su ámbito, con buscador por nombre, código o municipio, filtros por CEP e isla cuando tiene más de uno, y la ficha de cada centro con el material asignado, el modelo, el lote y la cantidad
+- **Consulta de dotaciones de la actuación**: cada perfil ve solo los centros de su ámbito, en una tabla con un centro por fila y un material por columna, con la cantidad de cada uno y el total
+- **Filtros**: buscador por nombre, código o municipio que autocompleta con los centros del ámbito; por municipio, CEP e isla cuando hay más de uno; y por material, para ver qué centros lo reciben
+- **Ficha de cada centro**: una tarjeta por material que recibe, con la cantidad, el modelo, el estado y el criterio de reparto, y aparte los materiales que no se le asignan
 - **Equipos directivos**: entran directamente en la ficha de su centro
 - **Mentorías y asesorías de CEP**: ven los centros de su CEP de referencia
 - **Responsables del programa**: ven todos los centros y sincronizan sin necesidad de administrar el sitio
@@ -23,10 +25,12 @@ en el sitio de destino se hace después.
 - **Registro de sincronizaciones**: la última correcta, el último intento con sus avisos y un historial de las diez últimas
 - **Herramientas → Dotaciones** en el escritorio: el mismo panel y, para la administración, la conexión con la hoja
 - **CEP de referencia** en el perfil de cada persona, para la administración
+- **Altas de golpe de mentorías y asesorías**: dos listas en Herramientas → Dotaciones, una línea por persona con su usuario y su CEP; reciben el perfil al entrar y lo pierden al salir de la lista
 - Cuatro roles —equipo directivo, mentoría, asesoría de CEP y responsable del programa— y el filtro `dot_role_caps` para dar las capacidades a roles que ya existan en el sitio
 
 ### Pendiente antes de desplegar
 
 - Confirmar con el programa qué columnas de la hoja son la actuación y configurarlas en Herramientas → Dotaciones
-- Decidir qué roles del sitio de destino reciben cada capacidad y cómo se marca a las direcciones y a las mentorías
+- Decidir qué roles del sitio de destino reciben cada capacidad
+- Desplegar el snippet que da el perfil de equipo directivo desde el directorio corporativo, y conseguir la relación de mentorías y asesorías con su CEP
 - Crear la cuenta de servicio de Google, compartir la hoja con ella como lectora y comprobar que el servidor tiene salida hacia Google

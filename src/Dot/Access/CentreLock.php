@@ -63,7 +63,13 @@ final class CentreLock {
      */
     public static function keys(): array {
         global $wpdb;
-        $keys = array( UserScope::CEP_OPTION, $wpdb->get_blog_prefix() . UserScope::CEP_OPTION );
+        $keys = array(
+            UserScope::CEP_OPTION,
+            $wpdb->get_blog_prefix() . UserScope::CEP_OPTION,
+            // La marca del perfil que dio la lista de altas decide a quién se le retira (ADR-0016).
+            Roster::GRANTED,
+            $wpdb->get_blog_prefix() . Roster::GRANTED,
+        );
         $key  = UserScope::centre_meta_key();
         if ( '' !== $key ) {
             $keys[] = $key;

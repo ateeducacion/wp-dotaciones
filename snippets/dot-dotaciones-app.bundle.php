@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Dot
- * @version 0.1.0
+ * @version 0.0.1
  */
 
 // phpcs:disable
@@ -1133,14 +1133,14 @@ final class DemoSource {
 
     public static function lines(): array {
         return array(
-            'L1P1' => array( 'Kit de iniciación', 'Equipamiento', 'Modelo A' ),
-            'L1P2' => array( 'Kit de iniciación por lotes', 'Equipamiento', 'Modelo B' ),
-            'L1P3' => array( 'Kit intermedio con batería', 'Equipamiento', 'Modelo C' ),
-            'L2P1' => array( 'Kit de montaje', 'Equipamiento', 'Modelo D' ),
-            'L3P1' => array( 'Equipo compacto con sensores', 'Equipamiento', 'Modelo E' ),
-            'L4P1' => array( 'Placa programable', 'Equipamiento', 'Modelo F' ),
-            'L5P1' => array( 'Cortadora', 'Taller', 'Modelo G' ),
-            'L5P2' => array( 'Impresora 3D', 'Taller', 'Modelo H' ),
+            'L1P1' => array( 'Kit de iniciación', 'Robótica', 'Robi Mini' ),
+            'L1P2' => array( 'Kit de iniciación por lotes', 'Robótica', 'Kit Zumbo' ),
+            'L1P3' => array( 'Kit intermedio con batería', 'Robótica', 'Brik Prime' ),
+            'L2P1' => array( 'Kit de montaje', 'Robótica', 'Kit Nexo' ),
+            'L3P1' => array( 'Equipo compacto con sensores', 'Robótica', 'Rover R2' ),
+            'L4P1' => array( 'Placa programable', 'Robótica', 'Placa Lumen' ),
+            'L5P1' => array( 'Cortadora', 'Cortadora láser', 'Láser Uno' ),
+            'L5P2' => array( 'Impresora 3D', 'Impresora 3D', 'Trazo 3D' ),
         );
     }
 
@@ -2215,6 +2215,184 @@ final class UserScope {
 
 namespace Dot\Access;
 
+use Dot\Domain\Codes;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+if ( ! class_exists( 'Dot\Access\Roster', false ) ) {
+final class Roster {
+
+    public const OPTION  = 'dot_roster';
+    public const GRANTED = 'dot_roster_role';
+
+
+
+
+    public const ROLES = array(
+        'roster_mentor'  => 'dot_mentor',
+        'roster_adviser' => 'dot_cep_adviser',
+    );
+
+
+
+
+
+
+    public static function register(): void {
+        add_action( 'init', array( self::class, 'on_visit' ), 30 );
+    }
+
+
+
+
+
+
+    public static function entries(): array {
+        $entries = get_option( self::OPTION, array() );
+        return is_array( $entries ) ? $entries : array();
+    }
+
+
+
+
+
+
+
+    public static function text( string $role ): string {
+        $lines = array();
+        foreach ( self::entries() as $login => $entry ) {
+            if ( $entry['role'] === $role ) {
+                $lines[] = $login . ( '' !== $entry['cep'] ? ';' . $entry['cep'] : '' );
+            }
+        }
+        return implode( "\n", $lines );
+    }
+
+
+
+
+
+
+
+
+
+
+
+    public static function save( array $post ): array {
+        $entries   = array();
+        $discarded = 0;
+        foreach ( self::ROLES as $field => $role ) {
+            $text = isset( $post[ $field ] ) && is_string( $post[ $field ] ) ? $post[ $field ] : '';
+            foreach ( preg_split( '/\R/', $text ) as $line ) {
+                if ( '' === trim( $line ) ) {
+                    continue;
+                }
+                $parts = preg_split( '/[;,\s]+/', trim( $line ) );
+                $login = strtolower( (string) $parts[0] );
+                $cep   = isset( $parts[1] ) ? Codes::centre( $parts[1] ) : '';
+                if ( count( $parts ) > 2 || '' === $login || sanitize_user( $login, true ) !== $login
+                    || ( isset( $parts[1] ) && '' === $cep ) || isset( $entries[ $login ] ) ) {
+                    ++$discarded;
+                    continue;
+                }
+                $entries[ $login ] = array(
+                    'role' => $role,
+                    'cep'  => $cep,
+                );
+            }
+        }
+
+        update_option( self::OPTION, $entries, true );
+        return array(
+            'kept'      => count( $entries ),
+            'discarded' => $discarded,
+        );
+    }
+
+
+
+
+
+
+    public static function on_visit(): void {
+        $user = wp_get_current_user();
+        if ( $user->exists() ) {
+            self::apply( $user );
+        }
+    }
+
+
+
+
+
+
+
+    public static function apply( \WP_User $user ): void {
+        $entry   = self::entries()[ strtolower( $user->user_login ) ] ?? null;
+        $granted = (string) get_user_option( self::GRANTED, $user->ID );
+        $granted = in_array( $granted, self::ROLES, true ) ? $granted : '';
+        if ( null === $entry && '' === $granted ) {
+            return;
+        }
+
+
+        add_filter( 'dot_allow_centre_change', '__return_true' );
+        if ( '' !== $granted && ( null === $entry || $entry['role'] !== $granted ) ) {
+            $user->remove_role( $granted );
+            delete_user_option( $user->ID, self::GRANTED );
+            UserScope::set_assigned_cep( $user->ID, '' );
+        }
+        if ( null !== $entry && $entry['role'] !== $granted ) {
+            self::grant( $user, $entry['role'] );
+            update_user_option( $user->ID, self::GRANTED, $entry['role'] );
+        }
+        if ( null !== $entry && '' !== $entry['cep'] && UserScope::assigned_cep( $user->ID ) !== $entry['cep'] ) {
+            UserScope::set_assigned_cep( $user->ID, $entry['cep'] );
+        }
+        remove_filter( 'dot_allow_centre_change', '__return_true' );
+    }
+
+
+
+
+
+
+
+
+    private static function grant( \WP_User $user, string $role ): void {
+        if ( is_multisite() && ! is_user_member_of_blog( $user->ID ) ) {
+
+            add_user_to_blog( get_current_blog_id(), $user->ID, $role );
+            $user->for_site( get_current_blog_id() );
+            return;
+        }
+        $user->add_role( $role );
+    }
+}
+}
+
+
+
+
+
+
+
+
+namespace Dot\Access;
+
 use Dot\Repository\Store;
 
 
@@ -2474,7 +2652,13 @@ final class CentreLock {
 
     public static function keys(): array {
         global $wpdb;
-        $keys = array( UserScope::CEP_OPTION, $wpdb->get_blog_prefix() . UserScope::CEP_OPTION );
+        $keys = array(
+            UserScope::CEP_OPTION,
+            $wpdb->get_blog_prefix() . UserScope::CEP_OPTION,
+
+            Roster::GRANTED,
+            $wpdb->get_blog_prefix() . Roster::GRANTED,
+        );
         $key  = UserScope::centre_meta_key();
         if ( '' !== $key ) {
             $keys[] = $key;
@@ -2945,6 +3129,8 @@ final class SyncActions {
 
 namespace Dot\PublicFront;
 
+use Dot\Domain\Codes;
+
 
 
 
@@ -2961,12 +3147,14 @@ final class Views {
 
 
     public static function page( array $m ): string {
-        $html  = '<div class="dot-app dot-embedded" id="dot-app">';
-        $html .= '<header class="dot-embedded-head"><h2 class="dot-h1">Consulta de dotaciones — ' . esc_html( (string) $m['label'] ) . '</h2>';
-        $html .= '<p class="dot-sub">' . ( $m['synced_at'] ? 'Datos actualizados el ' . esc_html( self::when( (int) $m['synced_at'] ) ) : 'Todavía no hay datos sincronizados' ) . '.</p></header>';
-        $html .= self::consultation( $m );
+        $centre  = 'centre' === $m['state'];
+        $updated = $m['synced_at'] ? 'Datos actualizados el ' . self::when( (int) $m['synced_at'] ) : 'Todavía no hay datos sincronizados';
+        $html    = '<div class="dot-app dot-embedded" id="dot-app">';
+        $html   .= '<header class="dot-embedded-head"><h2 class="dot-h1">' . esc_html( $centre ? (string) $m['centre']['name'] : 'Consulta de dotaciones — ' . $m['label'] ) . '</h2>';
+        $html   .= '<p class="dot-sub">' . esc_html( ( $centre ? self::centre_line( (array) $m['centre'] ) . ' · ' : '' ) . $updated ) . '.</p></header>';
+        $html   .= self::consultation( $m );
         if ( isset( $m['sync'] ) ) {
-            $html .= self::sync_panel( (array) $m['sync'], true );
+            $html .= SyncViews::panel( (array) $m['sync'], true );
         }
         return $html . '</div>';
     }
@@ -2982,13 +3170,14 @@ final class Views {
         foreach ( (array) $m['notices'] as $notice ) {
             $html .= self::notice( (string) $notice['type'], (string) $notice['text'] );
         }
+        $foot = '<p class="dot-note">¿Algo no cuadra? Los datos proceden de la hoja del programa y se corrigen allí: contacte con quien lo coordina.</p>';
         switch ( $m['state'] ) {
             case 'login':
                 return $html . self::notice( 'info', (string) $m['message'], '<a class="btn btn-primary dot-btn mt-2" href="' . esc_url( (string) $m['login_url'] ) . '">Iniciar sesión</a>' );
             case 'centre':
-                return $html . self::centre( $m );
+                return $html . self::centre( $m ) . $foot;
             case 'list':
-                return $html . self::centre_list( $m );
+                return $html . self::centre_list( $m ) . $foot;
             default:
                 return $html . '<div class="dot-empty"><i class="bi bi-info-circle" aria-hidden="true"></i> ' . esc_html( (string) $m['message'] ) . '</div>';
         }
@@ -3000,37 +3189,100 @@ final class Views {
 
 
 
-    private static function centre_list( array $m ): string {
-        $html  = '<div class="dot-figures">';
-        $html .= self::figure( (string) $m['scope_size'], 'centros en su ámbito', 'building' );
-        $html .= self::figure( (string) $m['allocated'], 'con material asignado', 'box-seam' );
-        $html .= self::figure( (string) count( (array) $m['lines'] ), 'tipos de material en la actuación', 'cpu' );
-        $html .= '</div>';
-        $html .= self::filters( $m );
-
-        $rows = (array) $m['rows'];
-        if ( ! $rows ) {
-            return $html . '<div class="dot-empty">Ningún centro coincide con la búsqueda. Pruebe con otro nombre, otro código o quite los filtros.</div>';
-        }
-
-        $html .= '<p class="visually-hidden" id="dot-live" role="status" aria-live="polite"></p>';
-        $html .= '<div class="dot-card p-0"><div class="table-responsive"><table class="table table-hover dot-table dot-table--stack mb-0" id="dot-centres">';
-        $html .= '<caption class="px-3">' . esc_html( self::count_text( (int) $m['total'] ) ) . ( $m['pages'] > 1 ? esc_html( ' Página ' . $m['page'] . ' de ' . $m['pages'] . '.' ) : '' ) . '</caption>';
-        $html .= '<thead><tr><th scope="col">Centro</th><th scope="col">Código</th><th scope="col">Municipio</th><th scope="col">Isla</th><th scope="col">CEP</th><th scope="col">Material</th></tr></thead><tbody>';
-        foreach ( $rows as $row ) {
-            $url   = add_query_arg( 'centro', $row['code'], (string) $m['base'] );
-            $html .= '<tr data-dot-search="' . esc_attr( $row['code'] . ' ' . $row['name'] . ' ' . $row['municipality'] ) . '">';
-            $html .= '<th scope="row" data-label="Centro"><a class="dot-link" href="' . esc_url( $url ) . '">' . esc_html( $row['name'] ) . '</a></th>';
-            $html .= '<td data-label="Código" class="font-monospace">' . esc_html( $row['code'] ) . '</td>';
-            $html .= '<td data-label="Municipio">' . esc_html( $row['municipality'] ) . '</td>';
-            $html .= '<td data-label="Isla">' . esc_html( $row['island'] ) . '</td>';
-            $html .= '<td data-label="CEP">' . esc_html( '' !== $row['cep_name'] ? $row['cep_name'] : '—' ) . '</td>';
-            $html .= '<td data-label="Material">' . self::row_badge( $row ) . '</td>';
-            $html .= '</tr>';
-        }
-        $html .= '</tbody></table></div></div>';
-        return $html . self::pagination( $m );
+    public static function centre_line( array $centre ): string {
+        $cep   = '' !== $centre['cep_name'] ? $centre['cep_name'] : $centre['cep'];
+        $place = implode( ', ', array_filter( array( (string) $centre['municipality'], (string) $centre['island'] ), 'strlen' ) );
+        return implode( ' · ', array_filter( array( (string) $centre['code'], $place, '' !== $cep ? (string) $cep : 'Sin CEP asignado' ), 'strlen' ) );
     }
+
+
+
+
+
+
+
+
+
+
+
+    private static function centre_list( array $m ): string {
+        $lines  = (array) $m['lines'];
+        $rows   = (array) $m['rows'];
+        $picked = (string) $m['filters']['material'];
+
+        $html  = self::filters( $m ) . self::chips( $m );
+        $html .= '<p class="dot-count" id="dot-live" role="status" aria-live="polite">' . esc_html( self::count_text( $m ) ) . '</p>';
+        if ( ! $rows ) {
+            return $html . '<div class="dot-empty">Ningún centro coincide. Pruebe con otro nombre o quite los filtros.</div>';
+        }
+
+        $html .= '<div class="dot-card p-0"><div class="table-responsive"><table class="table table-hover dot-table dot-matrix mb-0" id="dot-centres">';
+        $html .= '<thead><tr><th scope="col">Centro</th>';
+        foreach ( $lines as $key => $line ) {
+            $html .= '<th scope="col" class="dot-qty' . ( (string) $key === $picked ? ' is-on' : '' ) . '" title="' . esc_attr( (string) $line['title'] ) . '">' . esc_html( self::line_name( (array) $line ) ) . '</th>';
+        }
+        $html    .= '</tr></thead><tbody>';
+        $with_cep = count( (array) $m['ceps'] ) > 1;
+        foreach ( $rows as $row ) {
+            $html .= self::matrix_row( (array) $row, $m, $with_cep );
+        }
+        $html .= '</tbody>';
+
+        if ( '' === $m['filters']['q'] ) {
+            $html .= '<tfoot><tr><th scope="row">Total</th>';
+            foreach ( array_keys( $lines ) as $key ) {
+                $html .= '<td class="dot-qty' . ( (string) $key === $picked ? ' is-on' : '' ) . '">' . esc_html( number_format_i18n( (int) $m['totals'][ $key ] ) ) . '</td>';
+            }
+            $html .= '</tr></tfoot>';
+        }
+        $html .= '</table></div></div>';
+        return $html . '<p class="dot-note dot-matrix-note">Cada cifra son las unidades asignadas al centro; «0» significa que ese material no se le asigna. Pulse un centro para ver su ficha, con el estado y el criterio de reparto de cada material.</p>';
+    }
+
+
+
+
+
+
+
+
+
+    private static function matrix_row( array $row, array $m, bool $with_cep ): string {
+        $picked = (string) $m['filters']['material'];
+        $meta   = $row['code'] . ' · ' . $row['municipality'] . ( $with_cep && '' !== $row['cep_name'] ? ' · ' . $row['cep_name'] : '' );
+        $html   = '<tr data-dot-search="' . esc_attr( $row['code'] . ' ' . $row['name'] . ' ' . $row['municipality'] ) . '">';
+        $html  .= '<th scope="row"><a class="dot-link" href="' . esc_url( add_query_arg( 'centro', $row['code'], (string) $m['base'] ) ) . '">' . esc_html( $row['name'] ) . '</a>';
+        $html  .= '<span class="dot-row-meta">' . esc_html( $meta ) . '</span><span class="dot-row-sum">' . esc_html( self::row_summary( $row, $m ) ) . '</span></th>';
+        foreach ( array_keys( (array) $m['lines'] ) as $key ) {
+            $known    = array_key_exists( $key, (array) $row['quantities'] );
+            $quantity = $known ? (int) $row['quantities'][ $key ] : 0;
+            $html    .= '<td class="dot-qty' . ( (string) $key === $picked ? ' is-on' : '' ) . ( $quantity > 0 ? '' : ' is-zero' ) . '">';
+            $html    .= $known ? esc_html( number_format_i18n( $quantity ) ) : '<abbr title="Sin dato en la hoja">?</abbr>';
+            $html    .= '</td>';
+        }
+        return $html . '</tr>';
+    }
+
+
+
+
+
+
+
+
+    private static function row_summary( array $row, array $m ): string {
+        $picked = (string) $m['filters']['material'];
+        if ( ! $row['has_data'] ) {
+            return 'Sin datos en la hoja';
+        }
+        if ( '' !== $picked ) {
+            return self::units( (int) ( $row['quantities'][ $picked ] ?? 0 ) );
+        }
+        return 0 === $row['lines'] ? 'Sin material' : $row['lines'] . ' de ' . count( (array) $m['lines'] ) . ' materiales';
+    }
+
+
+
 
 
 
@@ -3042,17 +3294,27 @@ final class Views {
         $filters = (array) $m['filters'];
         $html    = '<form class="dot-filters" method="get" action="' . esc_url( strtok( (string) $m['base'], '?' ) ) . '" role="search" aria-label="Buscar centros">';
         $html   .= self::base_inputs( (string) $m['base'] );
-        $html   .= '<div class="dot-filter-q"><label class="visually-hidden" for="dot-q">Buscar por nombre, código o municipio</label>';
-        $html   .= '<div class="input-group"><span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>';
-        $html   .= '<input class="form-control" type="search" id="dot-q" name="q" maxlength="80" placeholder="Buscar por nombre, código o municipio" value="' . esc_attr( (string) $filters['q'] ) . '" data-dot-live-filter="dot-centres" data-dot-live-status="dot-live" autocomplete="off"></div></div>';
+        if ( '' !== $filters['material'] ) {
+            $html .= '<input type="hidden" name="material" value="' . esc_attr( (string) $filters['material'] ) . '">';
+        }
+        $html .= '<div class="dot-filter-q"><label class="form-label" for="dot-q">Buscar un centro</label>';
+        $html .= '<input class="form-control" type="search" id="dot-q" name="q" maxlength="80" list="dot-centres-list" placeholder="Escriba el nombre o el código" value="' . esc_attr( (string) $filters['q'] ) . '" data-dot-live-filter="dot-centres" data-dot-live-status="dot-live" autocomplete="off">';
+        $html .= '<datalist id="dot-centres-list">';
+        foreach ( (array) $m['rows'] as $row ) {
+            $html .= '<option value="' . esc_attr( $row['name'] ) . '" label="' . esc_attr( $row['code'] . ' · ' . $row['municipality'] ) . '"></option>';
+        }
+        $html .= '</datalist></div>';
         if ( count( (array) $m['ceps'] ) > 1 ) {
-            $html .= self::select( 'dot-cep', 'cep', 'CEP de referencia', 'Todos los CEP de su ámbito', (array) $m['ceps'], (string) $filters['cep'] );
+            $html .= self::select( 'dot-cep', 'cep', 'CEP de referencia', 'Todos los CEP', (array) $m['ceps'], (string) $filters['cep'] );
         }
         if ( count( (array) $m['islands'] ) > 1 ) {
             $html .= self::select( 'dot-isla', 'isla', 'Isla', 'Todas las islas', (array) $m['islands'], (string) $filters['isla'] );
         }
+        if ( count( (array) $m['municipalities'] ) > 1 ) {
+            $html .= self::select( 'dot-municipio', 'municipio', 'Municipio', 'Todos los municipios', (array) $m['municipalities'], (string) $filters['municipio'] );
+        }
         $html .= '<button type="submit" class="btn btn-primary dot-btn">Buscar</button>';
-        if ( '' !== $filters['q'] || '' !== $filters['cep'] || '' !== $filters['isla'] ) {
+        if ( array_filter( $filters, 'strlen' ) ) {
             $html .= '<a class="btn btn-link" href="' . esc_url( (string) $m['base'] ) . '">Quitar filtros</a>';
         }
         return $html . '</form>';
@@ -3064,67 +3326,71 @@ final class Views {
 
 
 
+
+
+
+    private static function chips( array $m ): string {
+        $picked = (string) $m['filters']['material'];
+        $others = array_filter( array_diff_key( (array) $m['filters'], array( 'material' => '' ) ), 'strlen' );
+        $url    = add_query_arg( array_map( 'rawurlencode', $others ), (string) $m['base'] );
+        $html   = '<nav class="dot-chips" aria-labelledby="dot-chips-label"><span id="dot-chips-label">Ver qué centros reciben…</span>';
+        $html  .= self::chip( 'Todo el material', '', $url, '' === $picked );
+        foreach ( (array) $m['lines'] as $key => $line ) {
+            $html .= self::chip( self::line_name( (array) $line ), (string) $line['title'], add_query_arg( 'material', rawurlencode( (string) $key ), $url ), (string) $key === $picked );
+        }
+        return $html . '</nav>';
+    }
+
+
+
+
+
+
+
+
+
+
+    private static function chip( string $label, string $title, string $url, bool $on ): string {
+        return '<a class="dot-chip' . ( $on ? ' is-on" aria-current="true' : '' ) . '"' . ( '' !== $title ? ' title="' . esc_attr( $title ) . '"' : '' ) . ' href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
+    }
+
+
+
+
+
+
+
     private static function centre( array $m ): string {
-        $items = (array) $m['items'];
-        $html  = '';
+        $given = array();
+        $rest  = array();
+        $known = false;
+        foreach ( (array) $m['items'] as $item ) {
+            $known = $known || null !== $item['quantity'];
+            if ( (int) $item['quantity'] > 0 ) {
+                $given[] = $item;
+            } else {
+                $rest[] = $item;
+            }
+        }
+
+        $html = '';
         if ( $m['can_back'] ) {
             $html .= '<p class="dot-back"><a class="dot-link" href="' . esc_url( (string) $m['base'] ) . '"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a la lista de centros</a></p>';
         }
-        $html .= self::centre_card( (array) $m['centre'], (string) $m['label'] );
-        $html .= self::centre_summary( $items );
-        $html .= '<div class="dot-card p-0"><h2 class="dot-card-title px-3 pt-3">Material de la actuación</h2><div class="table-responsive"><table class="table dot-table dot-table--stack mb-0">';
-        $html .= '<caption class="px-3">Cantidad asignada al centro de cada material. «0» significa que no se le asigna; «Sin dato», que la hoja no lo indica.</caption>';
-        $html .= '<thead><tr><th scope="col">Material</th><th scope="col">Modelo</th><th scope="col">Lote</th><th scope="col">Estado</th><th scope="col" class="text-end">Cantidad</th></tr></thead><tbody>';
-        foreach ( $items as $item ) {
-            $html .= self::item_row( (array) $item );
+        if ( ! $given ) {
+            return $html . self::notice( 'info', $known ? 'Este centro no tiene material asignado en esta actuación.' : 'La hoja no tiene datos de este centro para esta actuación.' ) . self::rest( $rest );
         }
-        return $html . '</tbody></table></div></div>';
-    }
 
-
-
-
-
-
-
-
-    private static function centre_card( array $centre, string $label ): string {
-        $cep   = '' !== $centre['cep_name'] ? $centre['cep_name'] : $centre['cep'];
-        $html  = '<div class="dot-card"><h2 class="dot-card-title" id="dot-centre-title"><i class="bi bi-building" aria-hidden="true"></i> Datos del centro</h2>';
-        $html .= '<dl class="dot-facts">';
-        $html .= self::fact( 'Centro', $centre['name'] );
-        $html .= self::fact( 'Código de centro', $centre['code'] );
-        $html .= self::fact( 'Etapa', $centre['stage'] );
-        $html .= self::fact( 'Municipio', $centre['municipality'] );
-        $html .= self::fact( 'Isla', $centre['island'] );
-        $html .= self::fact( 'CEP de referencia', '' !== $cep ? $cep : 'Sin CEP asignado' );
-        $html .= self::fact( 'Actuación', $label );
-        return $html . '</dl></div>';
-    }
-
-
-
-
-
-
-
-    private static function centre_summary( array $items ): string {
-        $known = array_filter(
-            array_column( $items, 'quantity' ),
-            static function ( $quantity ) {
-                return null !== $quantity;
-            }
-        );
-        $with  = count( array_filter( $known ) );
-
-        $html  = '<div class="dot-figures">';
-        $html .= self::figure( (string) $with, 1 === $with ? 'tipo de material asignado' : 'tipos de material asignados', 'box-seam' );
-        $html .= self::figure( (string) count( $items ), 'tipos de material en la actuación', 'cpu' );
-        $html .= '</div>';
-        if ( array() === $known ) {
-            return $html . self::notice( 'info', 'La hoja no tiene datos de este centro para esta actuación.' );
+        $count = count( $given );
+        $html .= '<div class="dot-card dot-lead"><p class="dot-lead-text">' . ( $m['can_back'] ? 'Este centro' : 'Su centro' ) . ' recibe <strong>' . esc_html( 1 === $count ? '1 material' : $count . ' materiales' ) . '</strong> de la actuación ' . esc_html( (string) $m['label'] ) . '.</p><p class="dot-lead-states">';
+        foreach ( array_count_values( array_filter( array_column( $given, 'status' ), 'strlen' ) ) as $status => $times ) {
+            $html .= self::state( (string) $status, ': ' . $times );
         }
-        return 0 === $with ? $html . self::notice( 'info', 'Este centro no tiene material asignado en esta actuación.' ) : $html;
+        $html .= '</p></div><h2 class="dot-section">Material asignado</h2><ul class="dot-items">';
+        foreach ( $given as $item ) {
+            $html .= self::item( (array) $item );
+        }
+        return $html . '</ul>' . self::rest( $rest );
     }
 
 
@@ -3133,25 +3399,41 @@ final class Views {
 
 
 
-    private static function item_row( array $item ): string {
-        $quantity = $item['quantity'];
-        $html     = '<tr' . ( empty( $quantity ) ? ' class="dot-row--zero"' : '' ) . '>';
-        $html    .= '<th scope="row" data-label="Material">' . esc_html( $item['title'] );
+
+
+    private static function item( array $item ): string {
+        $name  = self::line_name( $item );
+        $html  = '<li class="dot-item"><div class="dot-item-top"><span class="dot-item-icon" aria-hidden="true"><i class="bi bi-' . esc_attr( self::device_icon( (string) $item['device'] ) ) . '"></i></span>';
+        $html .= '<p class="dot-item-qty"><strong>' . esc_html( number_format_i18n( (int) $item['quantity'] ) ) . '</strong> ' . ( 1 === (int) $item['quantity'] ? 'unidad' : 'unidades' ) . '</p>';
+        $html .= '' !== $item['status'] ? self::state( (string) $item['status'] ) : '';
+        $html .= '</div><h3 class="dot-item-name">' . esc_html( $name ) . '</h3>';
+        if ( $name !== $item['title'] ) {
+            $html .= '<p class="dot-item-desc">' . esc_html( (string) $item['title'] ) . '</p>';
+        }
         if ( '' !== $item['criteria'] ) {
-            $html .= '<details class="dot-criteria"><summary>Criterio de reparto</summary><p>' . esc_html( $item['criteria'] ) . '</p></details>';
+            $html .= '<details class="dot-criteria"><summary>Criterio de reparto</summary><p>' . esc_html( (string) $item['criteria'] ) . '</p></details>';
         }
-        $html .= '</th>';
-        foreach ( array(
-            'brand'  => 'Modelo',
-            'lot'    => 'Lote',
-            'status' => 'Estado',
-        ) as $field => $label ) {
-            $value = '' !== $item[ $field ] ? $item[ $field ] : '—';
-            $html .= '<td data-label="' . esc_attr( $label ) . '">' . ( 'status' === $field && '—' !== $value ? '<span class="dot-state dot-state-plan">' . esc_html( $value ) . '</span>' : esc_html( $value ) ) . '</td>';
+        return $html . '</li>';
+    }
+
+
+
+
+
+
+
+    private static function rest( array $rest ): string {
+        if ( ! $rest ) {
+            return '';
         }
-        $html .= '<td data-label="Cantidad" class="text-end dot-num">';
-        $html .= null === $quantity ? '<span class="dot-state dot-state-none">Sin dato</span>' : '<strong>' . esc_html( number_format_i18n( (int) $quantity ) ) . '</strong>';
-        return $html . '</td></tr>';
+        $count = count( $rest );
+        $html  = '<details class="dot-card dot-rest"><summary class="dot-card-title">' . esc_html( 1 === $count ? '1 material de la actuación no se asigna a este centro' : $count . ' materiales de la actuación no se asignan a este centro' ) . '</summary><ul>';
+        foreach ( $rest as $item ) {
+            $name  = self::line_name( (array) $item );
+            $more  = array_filter( array( $name !== $item['title'] ? (string) $item['title'] : '', null === $item['quantity'] ? 'Sin dato en la hoja' : (string) $item['criteria'] ), 'strlen' );
+            $html .= '<li><strong>' . esc_html( $name ) . '</strong>' . ( $more ? ' <span>· ' . esc_html( implode( ' — ', $more ) ) . '</span>' : '' ) . '</li>';
+        }
+        return $html . '</ul></details>';
     }
 
 
@@ -3161,7 +3443,168 @@ final class Views {
 
 
 
-    public static function sync_panel( array $s, bool $heading ): string {
+
+
+    private static function state( string $status, string $suffix = '' ): string {
+        $looks = array(
+            'entregado'       => array( 'ok', 'check2' ),
+            'en distribucion' => array( 'wait', 'truck' ),
+            'previsto'        => array( 'plan', 'clock' ),
+        );
+        $look  = $looks[ Codes::fold( $status ) ] ?? array( 'none', 'info-circle' );
+        return '<span class="dot-state dot-state-' . $look[0] . '"><i class="bi bi-' . $look[1] . '" aria-hidden="true"></i> ' . esc_html( $status . $suffix ) . '</span>';
+    }
+
+
+
+
+
+
+
+    private static function device_icon( string $device ): string {
+        $device = Codes::fold( $device );
+        foreach ( array(
+            'robot'     => 'robot',
+            'impresora' => 'printer',
+            'cortadora' => 'scissors',
+        ) as $needle => $icon ) {
+            if ( false !== strpos( $device, $needle ) ) {
+                return $icon;
+            }
+        }
+        return 'box-seam';
+    }
+
+
+
+
+
+
+
+    private static function line_name( array $line ): string {
+        return '' !== (string) $line['brand'] ? (string) $line['brand'] : (string) $line['title'];
+    }
+
+
+
+
+
+
+
+    private static function units( int $units ): string {
+        return 1 === $units ? '1 unidad' : number_format_i18n( $units ) . ' unidades';
+    }
+
+
+
+
+
+
+
+    private static function base_inputs( string $base ): string {
+        $html  = '';
+        $query = (string) wp_parse_url( $base, PHP_URL_QUERY );
+        parse_str( $query, $args );
+        foreach ( $args as $key => $value ) {
+            if ( is_scalar( $value ) && ! in_array( $key, array( 'q', 'cep', 'isla', 'municipio', 'material', 'centro' ), true ) ) {
+                $html .= '<input type="hidden" name="' . esc_attr( (string) $key ) . '" value="' . esc_attr( (string) $value ) . '">';
+            }
+        }
+        return $html;
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+    private static function select( string $id, string $name, string $label, string $any, array $options, string $current ): string {
+        $html  = '<div class="dot-filter-select"><label class="form-label" for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label><select class="form-select" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '">';
+        $html .= '<option value="">' . esc_html( $any ) . '</option>';
+        foreach ( $options as $value => $text ) {
+            $html .= '<option value="' . esc_attr( (string) $value ) . '"' . selected( $current, (string) $value, false ) . '>' . esc_html( $text ) . '</option>';
+        }
+        return $html . '</select></div>';
+    }
+
+
+
+
+
+
+
+
+
+
+    public static function notice( string $type, string $text, string $extra = '', string $role = 'status' ): string {
+        $classes = array(
+            'info'    => 'info',
+            'success' => 'success',
+            'warning' => 'warning',
+            'error'   => 'danger',
+        );
+        return '<div class="alert alert-' . esc_attr( $classes[ $type ] ?? 'info' ) . ' dot-alert" role="' . esc_attr( $role ) . '"><p class="mb-1 fw-semibold">' . esc_html( $text ) . '</p>' . $extra . '</div>';
+    }
+
+
+
+
+
+
+
+    private static function count_text( array $m ): string {
+        $total  = (int) $m['total'];
+        $text   = 1 === $total ? '1 centro' : $total . ' centros';
+        $picked = (string) $m['filters']['material'];
+        if ( '' === $picked ) {
+            return $text . '.';
+        }
+        return $text . ( 1 === $total ? ' recibe ' : ' reciben ' ) . self::line_name( (array) $m['lines'][ $picked ] ) . ' · ' . self::units( (int) $m['totals'][ $picked ] ) . ' en total.';
+    }
+
+
+
+
+
+
+
+    public static function when( int $timestamp ): string {
+        return (string) wp_date( 'd/m/Y H:i', $timestamp );
+    }
+}
+}
+
+
+
+
+
+
+
+
+namespace Dot\PublicFront;
+
+
+
+
+
+
+if ( ! class_exists( 'Dot\PublicFront\SyncViews', false ) ) {
+final class SyncViews {
+
+
+
+
+
+
+
+
+    public static function panel( array $s, bool $heading ): string {
         $html = '<section class="dot-manage" id="dot-gestion" aria-labelledby="dot-manage-title">';
         if ( $heading ) {
             $html .= '<h2 class="dot-section" id="dot-manage-title">Sincronización de las dotaciones</h2>';
@@ -3190,7 +3633,7 @@ final class Views {
         $ok      = $s['last_success'];
         $attempt = $s['last_attempt'];
         $html    = '<div class="dot-figures">';
-        $html   .= self::figure( $ok ? self::when( (int) $ok['at'] ) : '—', 'última sincronización correcta' . ( $ok ? ' (' . $ok['by'] . ')' : '' ), 'clock-history', true );
+        $html   .= self::figure( $ok ? Views::when( (int) $ok['at'] ) : '—', 'última sincronización correcta' . ( $ok ? ' (' . $ok['by'] . ')' : '' ), 'clock-history', true );
         $html   .= self::figure( (string) ( $s['published']['centres'] ?? 0 ), 'centros publicados', 'building' );
         $html   .= self::figure( (string) ( $s['published']['records'] ?? 0 ), 'cantidades publicadas', 'list-ol' );
         $html   .= self::figure( $attempt ? (string) $attempt['result_label'] : '—', 'resultado del último intento', 'activity', true );
@@ -3211,7 +3654,7 @@ final class Views {
         if ( $s['google_ready'] ) {
             $html .= self::action_form( $s, 'dot_sync', '<input type="hidden" name="dot_origin" value="google">', 'Sincronizar dotaciones', 'Sincronizando…' );
         } else {
-            $html .= self::notice( 'warning', 'La conexión directa con la hoja no está configurada.', $s['can_manage'] ? '<a class="alert-link" href="' . esc_url( (string) $s['settings_url'] ) . '">Configurar la conexión</a>' : 'Puede subir el CSV de la hoja mientras la administración del sitio la configura.' );
+            $html .= Views::notice( 'warning', 'La conexión directa con la hoja no está configurada.', $s['can_manage'] ? '<a class="alert-link" href="' . esc_url( (string) $s['settings_url'] ) . '">Configurar la conexión</a>' : 'Puede subir el CSV de la hoja mientras la administración del sitio la configura.' );
         }
         if ( $s['demo'] ) {
             $html .= self::action_form( $s, 'dot_sync', '<input type="hidden" name="dot_origin" value="demo">', 'Sincronizar datos de demostración', 'Sincronizando…', 'btn-outline-primary' );
@@ -3233,7 +3676,7 @@ final class Views {
 
     private static function pending( array $s ): string {
         $p     = (array) $s['pending'];
-        $extra = '<p class="mb-2">Preparada por ' . esc_html( (string) $p['by'] ) . ' el ' . esc_html( self::when( (int) $p['created_at'] ) ) . '. Traería ' . esc_html( (string) ( $p['stats']['centres'] ?? 0 ) ) . ' centros: ' . esc_html( (string) $p['added'] ) . ' nuevos, ' . esc_html( (string) $p['changed'] ) . ' con cambios y <strong>' . esc_html( (string) $p['removed_count'] ) . ' que desaparecerían</strong>.</p>';
+        $extra = '<p class="mb-2">Preparada por ' . esc_html( (string) $p['by'] ) . ' el ' . esc_html( Views::when( (int) $p['created_at'] ) ) . '. Traería ' . esc_html( (string) ( $p['stats']['centres'] ?? 0 ) ) . ' centros: ' . esc_html( (string) $p['added'] ) . ' nuevos, ' . esc_html( (string) $p['changed'] ) . ' con cambios y <strong>' . esc_html( (string) $p['removed_count'] ) . ' que desaparecerían</strong>.</p>';
         if ( $p['removed_lines'] ) {
             $extra .= '<p class="mb-2">Desaparecerían las líneas: <strong>' . esc_html( implode( ', ', (array) $p['removed_lines'] ) ) . '</strong>.</p>';
         }
@@ -3248,7 +3691,7 @@ final class Views {
         $extra .= self::action_form( $s, 'dot_sync_confirm', '<input type="hidden" name="dot_token" value="' . esc_attr( (string) $p['token'] ) . '">', 'Confirmar y publicar', 'Publicando…', '', '¿Publicar estos datos? Los centros que desaparecen dejarán de verse.' );
         $extra .= self::action_form( $s, 'dot_sync_discard', '', 'Descartar', 'Descartando…', 'btn-outline-danger' );
         $extra .= '</div>';
-        return self::notice( 'warning', 'Hay una sincronización esperando confirmación.', $extra );
+        return Views::notice( 'warning', 'Hay una sincronización esperando confirmación.', $extra );
     }
 
 
@@ -3276,7 +3719,7 @@ final class Views {
         $html .= '</tr></thead><tbody>';
         foreach ( $history as $entry ) {
             $counts = (array) $entry['counts'];
-            $html  .= '<tr><th scope="row" data-label="Fecha">' . esc_html( self::when( (int) $entry['at'] ) ) . '</th>';
+            $html  .= '<tr><th scope="row" data-label="Fecha">' . esc_html( Views::when( (int) $entry['at'] ) ) . '</th>';
             $html  .= '<td data-label="Persona">' . esc_html( (string) $entry['by'] ) . '</td>';
             $html  .= '<td data-label="Origen">' . esc_html( (string) $entry['origin_label'] ) . '</td>';
             $html  .= '<td data-label="Resultado">' . self::result_badge( (array) $entry ) . '</td>';
@@ -3286,34 +3729,6 @@ final class Views {
             $html .= '</tr>';
         }
         return $html . '</tbody></table></div></details>';
-    }
-
-
-
-
-
-
-
-
-    public static function help( string $scope, string $label ): string {
-        $html  = '<div class="dot-card"><h2 class="dot-card-title"><i class="bi bi-person-check" aria-hidden="true"></i> Qué ve usted</h2><p class="mb-0">' . esc_html( $scope ) . '</p></div>';
-        $html .= '<div class="dot-card"><h2 class="dot-card-title"><i class="bi bi-info-circle" aria-hidden="true"></i> Qué es esta consulta</h2>';
-        $html .= '<p>Muestra el material asignado a cada centro en la actuación ' . esc_html( $label ) . '. Los datos proceden de la hoja de cálculo del programa: aquí solo se consultan, no se pueden cambiar. Se actualizan cuando el equipo responsable los sincroniza; la fecha de la última actualización sale bajo el título.</p>';
-        $html .= '<ul class="mb-0">';
-        $html .= '<li><strong>Equipos directivos</strong>: ven directamente la ficha de su centro.</li>';
-        $html .= '<li><strong>Mentorías y asesorías de CEP</strong>: ven los centros de su CEP de referencia.</li>';
-        $html .= '<li><strong>Responsables del programa</strong>: ven todos los centros y sincronizan los datos.</li>';
-        $html .= '</ul></div>';
-        $html .= '<div class="dot-card"><h2 class="dot-card-title"><i class="bi bi-table" aria-hidden="true"></i> Cómo leer la ficha de un centro</h2><dl class="dot-facts">';
-        $html .= self::fact( 'Cantidad', 'Unidades asignadas al centro de ese material.' );
-        $html .= self::fact( '0', 'Ese material no se asigna al centro.' );
-        $html .= self::fact( 'Sin dato', 'La hoja no indica nada para ese centro.' );
-        $html .= self::fact( 'Estado', 'Situación de la línea en la hoja (por ejemplo, «Previsto»).' );
-        $html .= self::fact( 'Lote', 'Lote del expediente al que pertenece el material.' );
-        $html .= self::fact( 'Criterio de reparto', 'Cómo se decidió la cantidad de cada tipo de centro.' );
-        $html .= '</dl></div>';
-        $html .= '<div class="dot-card"><h2 class="dot-card-title"><i class="bi bi-question-circle" aria-hidden="true"></i> Si algo no cuadra</h2><p class="mb-0">Si no ve su centro, o ve centros que no le corresponden, o una cantidad no coincide con lo que sabe, contacte con quien coordina el programa: los datos se corrigen en la hoja, y su perfil o su CEP de referencia los asigna la administración del sitio.</p></div>';
-        return $html;
     }
 
 
@@ -3338,7 +3753,7 @@ final class Views {
             $extra .= '</ul></details>';
         }
         $type = SyncPanel::result_type( (string) $entry['result'] );
-        return self::notice( $type, $prefix . $entry['result_label'] . '. ' . $entry['message'], $extra, 'error' === $type ? 'alert' : 'status' );
+        return Views::notice( $type, $prefix . $entry['result_label'] . '. ' . $entry['message'], $extra, 'error' === $type ? 'alert' : 'status' );
     }
 
 
@@ -3395,138 +3810,11 @@ final class Views {
 
 
 
-    private static function base_inputs( string $base ): string {
-        $html  = '';
-        $query = (string) wp_parse_url( $base, PHP_URL_QUERY );
-        parse_str( $query, $args );
-        foreach ( $args as $key => $value ) {
-            if ( is_scalar( $value ) && ! in_array( $key, array( 'q', 'cep', 'isla', 'pagina', 'centro' ), true ) ) {
-                $html .= '<input type="hidden" name="' . esc_attr( (string) $key ) . '" value="' . esc_attr( (string) $value ) . '">';
-            }
-        }
-        return $html;
-    }
-
-
-
-
-
-
-
-
-
-
-
-
-    private static function select( string $id, string $name, string $label, string $any, array $options, string $current ): string {
-        $html  = '<div class="dot-filter-select"><label class="visually-hidden" for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label><select class="form-select" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '">';
-        $html .= '<option value="">' . esc_html( $any ) . '</option>';
-        foreach ( $options as $value => $text ) {
-            $html .= '<option value="' . esc_attr( (string) $value ) . '"' . selected( $current, (string) $value, false ) . '>' . esc_html( $text ) . '</option>';
-        }
-        return $html . '</select></div>';
-    }
-
-
-
-
-
-
-
-    private static function pagination( array $m ): string {
-        if ( $m['pages'] <= 1 ) {
-            return '';
-        }
-        $args = array_filter( (array) $m['filters'], 'strlen' );
-        $html = '<nav class="mt-3" aria-label="Páginas de la lista de centros"><ul class="pagination flex-wrap">';
-        for ( $i = 1; $i <= $m['pages']; $i++ ) {
-            if ( $i === $m['page'] ) {
-                $html .= '<li class="page-item active"><span class="page-link" aria-current="page">' . esc_html( (string) $i ) . '</span></li>';
-                continue;
-            }
-            $url   = add_query_arg( array_merge( $args, array( 'pagina' => $i ) ), (string) $m['base'] );
-            $html .= '<li class="page-item"><a class="page-link" href="' . esc_url( $url ) . '" aria-label="' . esc_attr( 'Página ' . $i ) . '">' . esc_html( (string) $i ) . '</a></li>';
-        }
-        return $html . '</ul></nav>';
-    }
-
-
-
-
-
-
-
-    private static function row_badge( array $row ): string {
-        if ( ! $row['has_data'] ) {
-            return '<span class="dot-state dot-state-none">Sin datos</span>';
-        }
-        if ( 0 === $row['lines'] ) {
-            return '<span class="dot-state dot-state-wait">Sin material</span>';
-        }
-        return '<span class="dot-state dot-state-ok">' . esc_html( 1 === $row['lines'] ? '1 tipo de material' : $row['lines'] . ' tipos de material' ) . '</span>';
-    }
-
-
-
-
-
-
-
 
 
 
     private static function figure( string $value, string $label, string $icon, bool $small = false ): string {
         return '<div class="dot-figure"><i class="bi bi-' . esc_attr( $icon ) . '" aria-hidden="true"></i><strong' . ( $small ? ' class="is-text"' : '' ) . '>' . esc_html( $value ) . '</strong> <span>' . esc_html( $label ) . '</span></div>';
-    }
-
-
-
-
-
-
-
-
-    private static function fact( string $term, string $value ): string {
-        return '' === $value ? '' : '<div><dt>' . esc_html( $term ) . '</dt><dd>' . esc_html( $value ) . '</dd></div>';
-    }
-
-
-
-
-
-
-
-
-
-
-    public static function notice( string $type, string $text, string $extra = '', string $role = 'status' ): string {
-        $classes = array(
-            'info'    => 'info',
-            'success' => 'success',
-            'warning' => 'warning',
-            'error'   => 'danger',
-        );
-        return '<div class="alert alert-' . esc_attr( $classes[ $type ] ?? 'info' ) . ' dot-alert" role="' . esc_attr( $role ) . '"><p class="mb-1 fw-semibold">' . esc_html( $text ) . '</p>' . $extra . '</div>';
-    }
-
-
-
-
-
-
-
-    private static function count_text( int $total ): string {
-        return 1 === $total ? '1 centro.' : $total . ' centros.';
-    }
-
-
-
-
-
-
-
-    private static function when( int $timestamp ): string {
-        return (string) wp_date( 'd/m/Y H:i', $timestamp );
     }
 }
 }
@@ -3559,7 +3847,6 @@ if ( ! class_exists( 'Dot\PublicFront\Page', false ) ) {
 final class Page {
 
     public const SHORTCODE = 'dot_allocations';
-    public const PER_PAGE  = 25;
 
 
 
@@ -3642,16 +3929,15 @@ final class Page {
     public static function model( int $user_id, array $query, string $base, bool $sync = true ): array {
         $snapshot = Store::snapshot();
         $model    = array(
-            'base'       => $base,
-            'label'      => Settings::get( 'label' ),
-            'synced_at'  => (int) ( $snapshot['synced_at'] ?? 0 ),
-            'lines'      => (array) ( $snapshot['lines'] ?? array() ),
-            'state'      => 'empty',
-            'message'    => '',
-            'notices'    => array(),
-            'can_sync'   => Guard::can_sync( $user_id ),
-            'login_url'  => wp_login_url( $base ),
-            'scope_size' => 0,
+            'base'      => $base,
+            'label'     => Settings::get( 'label' ),
+            'synced_at' => (int) ( $snapshot['synced_at'] ?? 0 ),
+            'lines'     => (array) ( $snapshot['lines'] ?? array() ),
+            'state'     => 'empty',
+            'message'   => '',
+            'notices'   => array(),
+            'can_sync'  => Guard::can_sync( $user_id ),
+            'login_url' => wp_login_url( $base ),
         );
 
         if ( $sync && $model['can_sync'] ) {
@@ -3667,9 +3953,6 @@ final class Page {
 
         $centres = array_intersect_key( (array) $snapshot['centres'], array_flip( $scope['codes'] ) );
 
-        $model['scope_size'] = count( $centres );
-        $model['all']        = $scope['all'];
-
         $requested = self::arg( $query, 'centro' );
         if ( '' !== $requested ) {
             $code = Codes::centre( $requested );
@@ -3684,7 +3967,7 @@ final class Page {
             return array_merge( $model, self::centre_model( reset( $centres ), false ) );
         }
 
-        return array_merge( $model, self::list_model( $centres, $query ) );
+        return array_merge( $model, self::list_model( $centres, $query, $model['lines'] ) );
     }
 
 
@@ -3694,43 +3977,67 @@ final class Page {
 
 
 
-    private static function list_model( array $centres, array $query ): array {
+
+
+
+
+    private static function list_model( array $centres, array $query, array $lines ): array {
         $ceps    = self::options( $centres, 'cep', 'cep_name' );
         $islands = self::options( $centres, 'island', 'island' );
         ksort( $islands );
 
+
         $filters = array(
-            'cep'  => self::arg( $query, 'cep' ),
-            'isla' => self::arg( $query, 'isla' ),
-            'q'    => mb_substr( self::arg( $query, 'q' ), 0, 80 ),
+            'cep'       => self::among( $query, 'cep', $ceps ),
+            'isla'      => self::among( $query, 'isla', $islands ),
+            'municipio' => '',
+            'material'  => self::among( $query, 'material', $lines ),
+            'q'         => mb_substr( self::arg( $query, 'q' ), 0, 80 ),
         );
 
-        $filters['cep']  = isset( $ceps[ $filters['cep'] ] ) ? $filters['cep'] : '';
-        $filters['isla'] = isset( $islands[ $filters['isla'] ] ) ? $filters['isla'] : '';
 
-        $rows  = self::matching( $centres, $filters );
-        $total = count( $rows );
-        $pages = max( 1, (int) ceil( $total / self::PER_PAGE ) );
-        $page  = min( $pages, max( 1, (int) self::arg( $query, 'pagina' ) ) );
+        $area = array_filter(
+            $centres,
+            static function ( $centre ) use ( $filters ) {
+                return ( '' === $filters['cep'] || $centre['cep'] === $filters['cep'] )
+                    && ( '' === $filters['isla'] || $centre['island'] === $filters['isla'] );
+            }
+        );
+
+        $municipalities       = self::options( $area, 'municipality', 'municipality' );
+        $filters['municipio'] = self::among( $query, 'municipio', $municipalities );
+
+        $rows   = self::matching( $area, $filters );
+        $totals = array_fill_keys( array_keys( $lines ), 0 );
+        foreach ( $rows as $row ) {
+            foreach ( array_intersect_key( $row['quantities'], $totals ) as $key => $quantity ) {
+                $totals[ $key ] += (int) $quantity;
+            }
+        }
 
         return array(
-            'state'     => 'list',
-            'filters'   => $filters,
-            'ceps'      => $ceps,
-            'islands'   => $islands,
-            'rows'      => array_slice( $rows, ( $page - 1 ) * self::PER_PAGE, self::PER_PAGE, true ),
-            'total'     => $total,
-            'page'      => $page,
-            'pages'     => $pages,
-            'allocated' => count(
-                array_filter(
-                    $centres,
-                    static function ( $centre ) {
-                        return array() !== array_filter( (array) $centre['quantities'] );
-                    }
-                )
-            ),
+            'state'          => 'list',
+            'filters'        => $filters,
+            'ceps'           => $ceps,
+            'islands'        => $islands,
+            'municipalities' => $municipalities,
+            'rows'           => $rows,
+            'total'          => count( $rows ),
+            'totals'         => $totals,
         );
+    }
+
+
+
+
+
+
+
+
+
+    private static function among( array $query, string $key, array $options ): string {
+        $value = self::arg( $query, $key );
+        return isset( $options[ $value ] ) ? $value : '';
     }
 
 
@@ -3764,8 +4071,8 @@ final class Page {
         $rows   = array();
         foreach ( $centres as $code => $centre ) {
             $haystack = Codes::fold( $code . ' ' . $centre['name'] . ' ' . $centre['municipality'] );
-            if ( ( '' !== $filters['cep'] && $centre['cep'] !== $filters['cep'] )
-                || ( '' !== $filters['isla'] && $centre['island'] !== $filters['isla'] )
+            if ( ( '' !== $filters['municipio'] && $centre['municipality'] !== $filters['municipio'] )
+                || ( '' !== $filters['material'] && (int) ( $centre['quantities'][ $filters['material'] ] ?? 0 ) <= 0 )
                 || ( '' !== $needle && false === strpos( $haystack, $needle ) ) ) {
                 continue;
             }
@@ -3792,8 +4099,8 @@ final class Page {
             'code'         => $centre['code'],
             'name'         => $centre['name'],
             'municipality' => $centre['municipality'],
-            'island'       => $centre['island'],
             'cep_name'     => $centre['cep_name'],
+            'quantities'   => $quantities,
             'lines'        => count( array_filter( $quantities ) ),
             'has_data'     => array() !== $quantities,
         );
@@ -3848,7 +4155,6 @@ namespace Dot\PublicFront;
 
 use Dot\Access\Capabilities;
 use Dot\Access\Guard;
-use Dot\Access\UserScope;
 use Dot\Repository\Store;
 use Dot\Sync\Settings;
 
@@ -3930,7 +4236,6 @@ final class Screen {
         if ( Guard::can_sync( $user_id ) ) {
             $tabs['sincronizacion'] = 'Sincronización';
         }
-        $tabs['ayuda'] = 'Ayuda';
         return $tabs;
     }
 
@@ -4026,52 +4331,24 @@ final class Screen {
                 'tab'      => $tab,
                 'title'    => 'Sincronización',
                 'subtitle' => 'La hoja de cálculo es la fuente de los datos. Aquí se trae su última versión, se comprueba y se publica.',
-                'body'     => Views::sync_panel( SyncPanel::model( $user_id, self::url( $base, $tab ) ), false ),
-            );
-        }
-        if ( 'ayuda' === $tab ) {
-            return array(
-                'tab'      => $tab,
-                'title'    => 'Ayuda',
-                'subtitle' => 'Qué muestra esta consulta y cómo leerla.',
-                'body'     => Views::help( self::scope_summary( $user_id ), $label ),
+                'body'     => SyncViews::panel( SyncPanel::model( $user_id, self::url( $base, $tab ) ), false ),
             );
         }
 
         $model = Page::model( $user_id, $query, $base, false );
-        $title = self::consultation_label( $user_id );
+
+        $title = Guard::can_view( $user_id ) ? self::consultation_label( $user_id ) : self::APP_NAME;
+        $about = 'Dotación de la actuación ' . $label;
         if ( 'centre' === $model['state'] ) {
             $title = (string) $model['centre']['name'];
+            $about = Views::centre_line( (array) $model['centre'] );
         }
         return array(
             'tab'      => $tab,
             'title'    => $title,
-            'subtitle' => 'Dotación de la actuación ' . $label . ' · ' . $updated . '.',
+            'subtitle' => $about . ' · ' . $updated . '.',
             'body'     => Views::consultation( $model ),
         );
-    }
-
-
-
-
-
-
-
-    public static function scope_summary( int $user_id ): string {
-        if ( user_can( $user_id, Capabilities::VIEW_ALL ) ) {
-            return 'Usted ve todos los centros de la actuación.';
-        }
-        $parts = array();
-        if ( user_can( $user_id, Capabilities::VIEW_OWN ) ) {
-            $code    = UserScope::centre_code( $user_id );
-            $parts[] = '' !== $code ? 'su centro (' . $code . ')' : 'su centro, pero su cuenta no tiene ninguno identificado';
-        }
-        if ( user_can( $user_id, Capabilities::VIEW_CEP ) ) {
-            $cep     = UserScope::cep_code( $user_id );
-            $name    = UserScope::known_ceps()[ $cep ] ?? $cep;
-            $parts[] = '' !== $cep ? 'los centros de su CEP de referencia (' . $name . ')' : 'los centros de su CEP de referencia, pero su cuenta no tiene ninguno asignado';
-        }
-        return $parts ? 'Usted ve ' . implode( ' y ', $parts ) . '.' : 'Su cuenta no tiene permiso para consultar dotaciones.';
     }
 
 
@@ -4238,8 +4515,13 @@ final class Screen {
         $out .= '<a href="' . esc_url( wp_logout_url( $base ) ) . '"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Salir</a></div></details>';
         $out .= '</div></header>';
 
+
+        $tabs = self::tabs( (int) $user->ID );
+        if ( count( $tabs ) < 2 ) {
+            return $out;
+        }
         $out .= '<nav class="dot-nav" aria-label="Secciones"><div class="container"><ul class="nav">';
-        foreach ( self::tabs( (int) $user->ID ) as $key => $label ) {
+        foreach ( $tabs as $key => $label ) {
             $active = $key === $current;
             $out   .= '<li class="nav-item"><a class="nav-link' . ( $active ? ' active' : '' ) . '"' . ( $active ? ' aria-current="page"' : '' ) . ' href="' . esc_url( self::url( $base, $key ) ) . '">' . esc_html( $label ) . '</a></li>';
         }
@@ -4289,10 +4571,14 @@ namespace Dot\Admin;
 
 use Dot\Access\Capabilities;
 use Dot\Access\Guard;
+use Dot\Access\Roster;
+use Dot\Access\UserScope;
 use Dot\PublicFront\Assets;
 use Dot\PublicFront\SyncPanel;
+use Dot\PublicFront\SyncViews;
 use Dot\PublicFront\Views;
 use Dot\Sync\Settings;
+
 
 
 
@@ -4304,8 +4590,9 @@ use Dot\Sync\Settings;
 if ( ! class_exists( 'Dot\Admin\AdminPage', false ) ) {
 final class AdminPage {
 
-    public const SLUG  = 'dot-dotaciones';
-    public const NONCE = 'dot_save_settings';
+    public const SLUG         = 'dot-dotaciones';
+    public const NONCE        = 'dot_save_settings';
+    public const ROSTER_NONCE = 'dot_save_roster';
 
 
 
@@ -4315,6 +4602,7 @@ final class AdminPage {
     public static function register(): void {
         add_action( 'admin_menu', array( self::class, 'menu' ) );
         add_action( 'admin_post_' . self::NONCE, array( self::class, 'save' ) );
+        add_action( 'admin_post_' . self::ROSTER_NONCE, array( self::class, 'save_roster' ) );
     }
 
 
@@ -4345,9 +4633,10 @@ final class AdminPage {
         }
         $back = admin_url( 'tools.php?page=' . self::SLUG );
         echo '<div class="wrap"><h1>Dotaciones</h1><div class="dot-app dot-admin">';
-        echo Views::sync_panel( SyncPanel::model( $user_id, $back ), false ); 
+        echo SyncViews::panel( SyncPanel::model( $user_id, $back ), false ); 
         if ( Guard::can_manage( $user_id ) ) {
             echo self::settings_form( $back ); 
+            echo self::roster_form( $back ); 
         }
         echo '</div></div>';
     }
@@ -4419,6 +4708,75 @@ final class AdminPage {
             wp_die( esc_html( 'No tiene permiso para cambiar estos ajustes.' ), '', array( 'response' => 403 ) );
         }
         set_transient( 'dot_settings_errors_' . $user_id, Settings::save( $post ), 300 );
+        return wp_validate_redirect( esc_url_raw( (string) ( $post['dot_back'] ?? '' ) ), admin_url( 'tools.php?page=' . self::SLUG ) );
+    }
+
+
+
+
+
+
+
+    public static function roster_form( string $back ): string {
+        $result = get_transient( 'dot_roster_result_' . get_current_user_id() );
+        delete_transient( 'dot_roster_result_' . get_current_user_id() );
+
+        $html = '<section class="dot-manage" aria-labelledby="dot-roster-title"><h2 id="dot-roster-title">Mentorías y asesorías</h2>';
+        if ( is_array( $result ) ) {
+            $discarded = (int) $result['discarded'];
+            $text      = 'Listas guardadas: ' . (int) $result['kept'] . ' personas.';
+            if ( $discarded ) {
+                $text .= ' ' . ( 1 === $discarded ? '1 línea descartada' : $discarded . ' líneas descartadas' ) . ' por no tener la forma «usuario» o «usuario;código de ocho cifras», o por repetir usuario.';
+            }
+            $html .= Views::notice( $discarded ? 'warning' : 'success', $text );
+        }
+        $html .= '<p>Una línea por persona: el usuario con el que inicia sesión y, si hace falta, el código de su CEP de referencia, separados por punto y coma (<code>usuario;90700001</code>). Quien esté en una lista recibe ese perfil la próxima vez que entre, aunque todavía no tenga cuenta en este sitio; quien salga de ella lo pierde. Sin código vale el CEP de su cuenta. Los perfiles dados a mano en Usuarios no se tocan.</p>';
+        $html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+        $html .= '<input type="hidden" name="action" value="' . esc_attr( self::ROSTER_NONCE ) . '">' . wp_nonce_field( self::ROSTER_NONCE, '_wpnonce', false, false );
+        $html .= '<input type="hidden" name="dot_back" value="' . esc_attr( $back ) . '">';
+        $html .= '<table class="form-table" role="presentation"><tbody>';
+        foreach ( array(
+            'roster_mentor'  => 'Mentorías',
+            'roster_adviser' => 'Asesorías de CEP',
+        ) as $field => $label ) {
+            $html .= self::row( 'dot-' . $field, $label, '<textarea class="large-text code" rows="8" id="dot-' . esc_attr( $field ) . '" name="' . esc_attr( $field ) . '" autocomplete="off" spellcheck="false">' . esc_textarea( Roster::text( Roster::ROLES[ $field ] ) ) . '</textarea>' );
+        }
+        $html .= '</tbody></table>';
+        $ceps  = UserScope::known_ceps();
+        if ( $ceps ) {
+            $html .= '<details><summary>Códigos de los CEP de la hoja</summary><ul>';
+            foreach ( $ceps as $code => $name ) {
+                $html .= '<li><code>' . esc_html( (string) $code ) . '</code> ' . esc_html( $name ) . '</li>';
+            }
+            $html .= '</ul></details>';
+        }
+        return $html . '<p><button type="submit" class="button button-primary">Guardar listas</button></p></form></section>';
+    }
+
+
+
+
+
+
+    public static function save_roster(): void {
+
+        $post = wp_unslash( $_POST );
+        wp_safe_redirect( self::handle_roster( is_array( $post ) ? $post : array(), get_current_user_id() ) );
+        exit;
+    }
+
+
+
+
+
+
+
+
+    public static function handle_roster( array $post, int $user_id ): string {
+        if ( ! wp_verify_nonce( (string) ( $post['_wpnonce'] ?? '' ), self::ROSTER_NONCE ) || ! Guard::can_manage( $user_id ) ) {
+            wp_die( esc_html( 'No tiene permiso para cambiar estas listas.' ), '', array( 'response' => 403 ) );
+        }
+        set_transient( 'dot_roster_result_' . $user_id, Roster::save( $post ), 300 );
         return wp_validate_redirect( esc_url_raw( (string) ( $post['dot_back'] ?? '' ) ), admin_url( 'tools.php?page=' . self::SLUG ) );
     }
 
@@ -4531,6 +4889,7 @@ namespace Dot;
 
 use Dot\Access\Capabilities;
 use Dot\Access\CentreLock;
+use Dot\Access\Roster;
 use Dot\Admin\AdminPage;
 use Dot\Admin\UserFields;
 use Dot\PublicFront\Page;
@@ -4568,6 +4927,7 @@ final class App {
             add_action( $hook . Store::SNAPSHOT, array( Store::class, 'forget' ) );
         }
         CentreLock::register();
+        Roster::register();
         SyncActions::register();
         AdminPage::register();
         UserFields::register();
@@ -4677,9 +5037,18 @@ body.dot main { flex: 1 0 auto; }
 .dot-app .dot-figure span { font-size: 12.5px; color: var(--dot-text-2); }
 
 /* Filtros */
-.dot-app .dot-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; align-items: center; }
+.dot-app .dot-filters { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-bottom: 14px; align-items: flex-end; }
+.dot-app .dot-filters .form-label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--dot-text-2); }
 .dot-app .dot-filter-q { flex: 2 1 18rem; }
 .dot-app .dot-filter-select { flex: 1 1 12rem; }
+
+/* Los materiales, para quedarse con los centros que reciben uno */
+.dot-app .dot-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.dot-app .dot-chips > span { flex-basis: 100%; font-size: 13px; font-weight: 600; color: var(--dot-text-2); }
+.dot-app .dot-chip { padding: 6px 14px; border: 1px solid #b9c1ca; border-radius: 999px; background: #fff; color: var(--dot-text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.dot-app .dot-chip:hover { border-color: var(--dot-brand); color: var(--dot-brand); }
+.dot-app .dot-chip.is-on { background: var(--dot-brand); border-color: var(--dot-brand); color: #fff; }
+.dot-app .dot-count { margin: 0 0 12px; font-weight: 600; }
 
 /* Estados */
 .dot-app .dot-state { display: inline-block; padding: .25em .7em; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -4689,11 +5058,26 @@ body.dot main { flex: 1 0 auto; }
 .dot-app .dot-state-plan { background: var(--dot-brand-cont); color: var(--dot-brand); }
 .dot-app .dot-state-none { background: var(--dot-sup-2); color: var(--dot-text-2); }
 
-/* Ficha */
-.dot-app .dot-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 12px 24px; margin: 0; }
-.dot-app .dot-facts dt { font-size: 12.5px; color: var(--dot-text-2); font-weight: 600; }
-.dot-app .dot-facts dd { margin: 0; font-weight: 600; }
-.dot-app .dot-criteria { margin-top: 4px; font-weight: 400; font-size: 13px; }
+/* Ficha: una tarjeta por material que el centro recibe, y aparte lo que no */
+.dot-app .dot-lead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
+.dot-app .dot-lead p { margin: 0; }
+.dot-app .dot-lead-text { font-size: 18px; }
+.dot-app .dot-lead-states { display: flex; flex-wrap: wrap; gap: 8px; }
+.dot-app .dot-items { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: 16px; }
+.dot-app .dot-item { background: #fff; border: 1px solid var(--dot-line); border-radius: var(--dot-r); padding: 20px; }
+.dot-app .dot-item-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.dot-app .dot-item-top .dot-state { margin-left: auto; }
+.dot-app .dot-item-icon { display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; border-radius: 10px; background: var(--dot-brand-cont); color: var(--dot-brand); font-size: 22px; }
+.dot-embedded .dot-item-icon { display: none; }
+.dot-app .dot-item-qty { margin: 0; font-size: 14px; color: var(--dot-text-2); }
+.dot-app .dot-item-qty strong { font-size: 34px; line-height: 1; letter-spacing: -.03em; color: var(--dot-text); font-variant-numeric: tabular-nums; }
+.dot-app .dot-item-name { margin: 0; font-size: 17px; font-weight: 700; }
+.dot-app .dot-item-desc { margin: 0; font-size: 14px; color: var(--dot-text-2); }
+/* `dot-card-title` es flex y se come el triángulo: aquí hace falta para que se vea que se abre. */
+.dot-app .dot-rest > summary { display: list-item; }
+.dot-app .dot-rest ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.dot-app .dot-rest span { color: var(--dot-text-2); }
+.dot-app .dot-criteria { margin-top: 10px; font-weight: 400; font-size: 13px; }
 .dot-app .dot-criteria summary { color: var(--dot-brand); cursor: pointer; }
 .dot-app .dot-criteria p { margin: 6px 0 0; color: var(--dot-text-2); max-width: 46rem; }
 
@@ -4704,8 +5088,19 @@ body.dot main { flex: 1 0 auto; }
 .dot-app .dot-table td,
 .dot-app .dot-table th { padding: 12px 10px; vertical-align: middle; }
 .dot-app .dot-table .dot-num { font-variant-numeric: tabular-nums; font-size: 15px; }
-.dot-app .dot-table tr.dot-row--zero td,
-.dot-app .dot-table tr.dot-row--zero th { color: var(--dot-text-2); }
+
+/* Centros por materiales: una fila por centro y una columna por material */
+.dot-app .dot-matrix tbody th { position: sticky; left: 0; z-index: 1; min-width: 15rem; font-weight: 400; }
+.dot-app .dot-matrix .dot-row-meta { display: block; font-size: 12.5px; color: var(--dot-text-2); }
+.dot-app .dot-matrix .dot-row-sum { display: none; font-size: 13px; font-weight: 600; }
+.dot-app .dot-matrix .dot-qty { min-width: 4.5rem; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dot-app .dot-matrix thead .dot-qty { font-size: 12.5px; white-space: normal; vertical-align: bottom; }
+.dot-app .dot-matrix .is-zero { color: var(--dot-text-2); font-weight: 400; }
+.dot-app .dot-matrix .is-on { background: #eef3fa; }
+.dot-app .dot-matrix thead .is-on { background: var(--dot-brand-cont); color: var(--dot-brand-dark); }
+.dot-app .dot-matrix tfoot th,
+.dot-app .dot-matrix tfoot td { background: var(--dot-sup-2); font-weight: 700; border-top: 2px solid #cfd5dc; }
+.dot-app .dot-matrix abbr { text-decoration: none; cursor: help; }
 
 /* Al sincronizar, el botón avisa de que está trabajando. */
 .dot-is-busy::before { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: .5em; vertical-align: -.15em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: dot-spin .8s linear infinite; }
@@ -4719,6 +5114,13 @@ body.dot main { flex: 1 0 auto; }
 /* Móvil: cada fila de tabla se convierte en una tarjeta con sus rótulos. */
 @media (max-width: 640px) {
     .dot-yo-txt { display: none; }
+    /* Las cantidades no caben: cada centro enseña su resumen y se abre su ficha. */
+    .dot-app .dot-matrix thead,
+    .dot-app .dot-matrix tfoot,
+    .dot-app .dot-matrix .dot-qty,
+    .dot-app .dot-matrix-note { display: none; }
+    .dot-app .dot-matrix .dot-row-sum { display: block; }
+    .dot-app .dot-matrix tbody th { display: block; min-width: 0; }
     .dot-app .dot-table--stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
     .dot-app .dot-table--stack tr { display: block; border-bottom: 1px solid var(--dot-line); padding: 6px 0; }
     .dot-app .dot-table--stack td { display: flex; justify-content: space-between; gap: 1rem; border: 0; padding: 5px 14px; text-align: right; }
@@ -4793,6 +5195,10 @@ body.dot main { flex: 1 0 auto; }
                 visible++;
             }
         } );
+        // El total que pinta el servidor no cuenta con lo que se escribe aquí.
+        if ( table.tFoot ) {
+            table.tFoot.hidden = \'\' !== needle;
+        }
         const status = document.getElementById( input.getAttribute( \'data-dot-live-status\' ) );
         if ( status ) {
             status.textContent = 1 === visible ? \'Se muestra 1 centro.\' : \'Se muestran \' + visible + \' centros.\';

@@ -9,7 +9,6 @@ namespace Dot\PublicFront;
 
 use Dot\Access\Capabilities;
 use Dot\Access\Guard;
-use Dot\Access\UserScope;
 use Dot\Repository\Store;
 use Dot\Sync\Settings;
 
@@ -90,7 +89,6 @@ final class Screen {
         if ( Guard::can_sync( $user_id ) ) {
             $tabs['sincronizacion'] = 'Sincronización';
         }
-        $tabs['ayuda'] = 'Ayuda';
         return $tabs;
     }
 
@@ -186,52 +184,24 @@ final class Screen {
                 'tab'      => $tab,
                 'title'    => 'Sincronización',
                 'subtitle' => 'La hoja de cálculo es la fuente de los datos. Aquí se trae su última versión, se comprueba y se publica.',
-                'body'     => Views::sync_panel( SyncPanel::model( $user_id, self::url( $base, $tab ) ), false ),
-            );
-        }
-        if ( 'ayuda' === $tab ) {
-            return array(
-                'tab'      => $tab,
-                'title'    => 'Ayuda',
-                'subtitle' => 'Qué muestra esta consulta y cómo leerla.',
-                'body'     => Views::help( self::scope_summary( $user_id ), $label ),
+                'body'     => SyncViews::panel( SyncPanel::model( $user_id, self::url( $base, $tab ) ), false ),
             );
         }
 
         $model = Page::model( $user_id, $query, $base, false );
-        $title = self::consultation_label( $user_id );
+        // Sin perfil no hay «Mi centro» que titular: solo el aviso.
+        $title = Guard::can_view( $user_id ) ? self::consultation_label( $user_id ) : self::APP_NAME;
+        $about = 'Dotación de la actuación ' . $label;
         if ( 'centre' === $model['state'] ) {
             $title = (string) $model['centre']['name'];
+            $about = Views::centre_line( (array) $model['centre'] );
         }
         return array(
             'tab'      => $tab,
             'title'    => $title,
-            'subtitle' => 'Dotación de la actuación ' . $label . ' · ' . $updated . '.',
+            'subtitle' => $about . ' · ' . $updated . '.',
             'body'     => Views::consultation( $model ),
         );
-    }
-
-    /**
-     * What a user sees, in words, for the help tab.
-     *
-     * @param int $user_id User ID.
-     * @return string
-     */
-    public static function scope_summary( int $user_id ): string {
-        if ( user_can( $user_id, Capabilities::VIEW_ALL ) ) {
-            return 'Usted ve todos los centros de la actuación.';
-        }
-        $parts = array();
-        if ( user_can( $user_id, Capabilities::VIEW_OWN ) ) {
-            $code    = UserScope::centre_code( $user_id );
-            $parts[] = '' !== $code ? 'su centro (' . $code . ')' : 'su centro, pero su cuenta no tiene ninguno identificado';
-        }
-        if ( user_can( $user_id, Capabilities::VIEW_CEP ) ) {
-            $cep     = UserScope::cep_code( $user_id );
-            $name    = UserScope::known_ceps()[ $cep ] ?? $cep;
-            $parts[] = '' !== $cep ? 'los centros de su CEP de referencia (' . $name . ')' : 'los centros de su CEP de referencia, pero su cuenta no tiene ninguno asignado';
-        }
-        return $parts ? 'Usted ve ' . implode( ' y ', $parts ) . '.' : 'Su cuenta no tiene permiso para consultar dotaciones.';
     }
 
     /**
@@ -398,8 +368,13 @@ final class Screen {
         $out .= '<a href="' . esc_url( wp_logout_url( $base ) ) . '"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Salir</a></div></details>';
         $out .= '</div></header>';
 
+        // Con una sola sección no hay nada entre lo que elegir.
+        $tabs = self::tabs( (int) $user->ID );
+        if ( count( $tabs ) < 2 ) {
+            return $out;
+        }
         $out .= '<nav class="dot-nav" aria-label="Secciones"><div class="container"><ul class="nav">';
-        foreach ( self::tabs( (int) $user->ID ) as $key => $label ) {
+        foreach ( $tabs as $key => $label ) {
             $active = $key === $current;
             $out   .= '<li class="nav-item"><a class="nav-link' . ( $active ? ' active' : '' ) . '"' . ( $active ? ' aria-current="page"' : '' ) . ' href="' . esc_url( self::url( $base, $key ) ) . '">' . esc_html( $label ) . '</a></li>';
         }

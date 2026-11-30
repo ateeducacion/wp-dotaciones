@@ -60,6 +60,7 @@ src/Dot/
 ├── Access/UserScope.php         El centro y el CEP de una persona (ADR-0010)
 ├── Access/Guard.php             La única guarda: qué centros ve cada cual
 ├── Access/CentreLock.php        Nadie cambia su propio centro ni su CEP (ADR-0014)
+├── Access/Roster.php            Las listas que dan de alta a mentorías y asesorías (ADR-0016)
 ├── Admin/                       Herramientas → Dotaciones y el CEP en el perfil
 └── PublicFront/                 El documento con sus pestañas (Screen), el shortcode, la sincronización y el HTML
 ```

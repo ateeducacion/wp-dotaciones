@@ -18,14 +18,13 @@ use Dot\Sync\Settings;
  *
  * `model()` lee la petición, pregunta a la guarda y prepara lo que se va a
  * pintar; no escribe ni pinta. `Views` solo pinta. Lo que llega por la URL
- * —centro, CEP, isla, búsqueda, página— se toma como un **deseo** que se
+ * —centro, CEP, isla, municipio, material, búsqueda— se toma como un **deseo** que se
  * recorta contra el ámbito de quien consulta: pedir un centro ajeno da el
  * mismo aviso que pedir uno que no existe, y nunca sus datos.
  */
 final class Page {
 
     public const SHORTCODE = 'dot_allocations';
-    public const PER_PAGE  = 25;
 
     /**
      * Hook the shortcode and the page-level protections.
@@ -108,16 +107,15 @@ final class Page {
     public static function model( int $user_id, array $query, string $base, bool $sync = true ): array {
         $snapshot = Store::snapshot();
         $model    = array(
-            'base'       => $base,
-            'label'      => Settings::get( 'label' ),
-            'synced_at'  => (int) ( $snapshot['synced_at'] ?? 0 ),
-            'lines'      => (array) ( $snapshot['lines'] ?? array() ),
-            'state'      => 'empty',
-            'message'    => '',
-            'notices'    => array(),
-            'can_sync'   => Guard::can_sync( $user_id ),
-            'login_url'  => wp_login_url( $base ),
-            'scope_size' => 0,
+            'base'      => $base,
+            'label'     => Settings::get( 'label' ),
+            'synced_at' => (int) ( $snapshot['synced_at'] ?? 0 ),
+            'lines'     => (array) ( $snapshot['lines'] ?? array() ),
+            'state'     => 'empty',
+            'message'   => '',
+            'notices'   => array(),
+            'can_sync'  => Guard::can_sync( $user_id ),
+            'login_url' => wp_login_url( $base ),
         );
 
         if ( $sync && $model['can_sync'] ) {
@@ -133,9 +131,6 @@ final class Page {
 
         $centres = array_intersect_key( (array) $snapshot['centres'], array_flip( $scope['codes'] ) );
 
-        $model['scope_size'] = count( $centres );
-        $model['all']        = $scope['all'];
-
         $requested = self::arg( $query, 'centro' );
         if ( '' !== $requested ) {
             $code = Codes::centre( $requested );
@@ -150,53 +145,77 @@ final class Page {
             return array_merge( $model, self::centre_model( reset( $centres ), false ) );
         }
 
-        return array_merge( $model, self::list_model( $centres, $query ) );
+        return array_merge( $model, self::list_model( $centres, $query, $model['lines'] ) );
     }
 
     /**
-     * The list of centres, filtered and paginated.
+     * The centres of the scope that match the filters, with their quantities.
+     *
+     * Sale entera, sin paginar: el total de cada material y el autocompletado
+     * del buscador cuentan con todas las filas.
      *
      * @param array<string, array<string, mixed>> $centres Centres in scope.
      * @param array<string, mixed>                $query   Query arguments.
+     * @param array<string, array<string, mixed>> $lines   Lines of the action.
      * @return array<string, mixed>
      */
-    private static function list_model( array $centres, array $query ): array {
+    private static function list_model( array $centres, array $query, array $lines ): array {
         $ceps    = self::options( $centres, 'cep', 'cep_name' );
         $islands = self::options( $centres, 'island', 'island' );
         ksort( $islands );
 
-        $filters = array(
-            'cep'  => self::arg( $query, 'cep' ),
-            'isla' => self::arg( $query, 'isla' ),
-            'q'    => mb_substr( self::arg( $query, 'q' ), 0, 80 ),
-        );
         // Un filtro que no está entre las opciones del ámbito se ignora.
-        $filters['cep']  = isset( $ceps[ $filters['cep'] ] ) ? $filters['cep'] : '';
-        $filters['isla'] = isset( $islands[ $filters['isla'] ] ) ? $filters['isla'] : '';
+        $filters = array(
+            'cep'       => self::among( $query, 'cep', $ceps ),
+            'isla'      => self::among( $query, 'isla', $islands ),
+            'municipio' => '',
+            'material'  => self::among( $query, 'material', $lines ),
+            'q'         => mb_substr( self::arg( $query, 'q' ), 0, 80 ),
+        );
 
-        $rows  = self::matching( $centres, $filters );
-        $total = count( $rows );
-        $pages = max( 1, (int) ceil( $total / self::PER_PAGE ) );
-        $page  = min( $pages, max( 1, (int) self::arg( $query, 'pagina' ) ) );
+        // Los municipios que se ofrecen son los del CEP y la isla elegidos.
+        $area = array_filter(
+            $centres,
+            static function ( $centre ) use ( $filters ) {
+                return ( '' === $filters['cep'] || $centre['cep'] === $filters['cep'] )
+                    && ( '' === $filters['isla'] || $centre['island'] === $filters['isla'] );
+            }
+        );
+
+        $municipalities       = self::options( $area, 'municipality', 'municipality' );
+        $filters['municipio'] = self::among( $query, 'municipio', $municipalities );
+
+        $rows   = self::matching( $area, $filters );
+        $totals = array_fill_keys( array_keys( $lines ), 0 );
+        foreach ( $rows as $row ) {
+            foreach ( array_intersect_key( $row['quantities'], $totals ) as $key => $quantity ) {
+                $totals[ $key ] += (int) $quantity;
+            }
+        }
 
         return array(
-            'state'     => 'list',
-            'filters'   => $filters,
-            'ceps'      => $ceps,
-            'islands'   => $islands,
-            'rows'      => array_slice( $rows, ( $page - 1 ) * self::PER_PAGE, self::PER_PAGE, true ),
-            'total'     => $total,
-            'page'      => $page,
-            'pages'     => $pages,
-            'allocated' => count(
-                array_filter(
-                    $centres,
-                    static function ( $centre ) {
-                        return array() !== array_filter( (array) $centre['quantities'] );
-                    }
-                )
-            ),
+            'state'          => 'list',
+            'filters'        => $filters,
+            'ceps'           => $ceps,
+            'islands'        => $islands,
+            'municipalities' => $municipalities,
+            'rows'           => $rows,
+            'total'          => count( $rows ),
+            'totals'         => $totals,
         );
+    }
+
+    /**
+     * A query argument, only if it is one of the options; else ''.
+     *
+     * @param array<string, mixed> $query   Query arguments.
+     * @param string               $key     Key.
+     * @param array<string, mixed> $options Options the scope offers, by value.
+     * @return string
+     */
+    private static function among( array $query, string $key, array $options ): string {
+        $value = self::arg( $query, $key );
+        return isset( $options[ $value ] ) ? $value : '';
     }
 
     /**
@@ -221,8 +240,8 @@ final class Page {
     /**
      * Rows of the centres that match the filters, sorted by name.
      *
-     * @param array<string, array<string, mixed>>      $centres Centres in scope.
-     * @param array{cep:string, isla:string, q:string} $filters Filters, already restricted to the scope.
+     * @param array<string, array<string, mixed>> $centres Centres of the chosen CEP and island.
+     * @param array<string, string>               $filters Filters, already restricted to the scope.
      * @return array<string, array<string, mixed>>
      */
     private static function matching( array $centres, array $filters ): array {
@@ -230,8 +249,8 @@ final class Page {
         $rows   = array();
         foreach ( $centres as $code => $centre ) {
             $haystack = Codes::fold( $code . ' ' . $centre['name'] . ' ' . $centre['municipality'] );
-            if ( ( '' !== $filters['cep'] && $centre['cep'] !== $filters['cep'] )
-                || ( '' !== $filters['isla'] && $centre['island'] !== $filters['isla'] )
+            if ( ( '' !== $filters['municipio'] && $centre['municipality'] !== $filters['municipio'] )
+                || ( '' !== $filters['material'] && (int) ( $centre['quantities'][ $filters['material'] ] ?? 0 ) <= 0 )
                 || ( '' !== $needle && false === strpos( $haystack, $needle ) ) ) {
                 continue;
             }
@@ -258,8 +277,8 @@ final class Page {
             'code'         => $centre['code'],
             'name'         => $centre['name'],
             'municipality' => $centre['municipality'],
-            'island'       => $centre['island'],
             'cep_name'     => $centre['cep_name'],
+            'quantities'   => $quantities,
             'lines'        => count( array_filter( $quantities ) ),
             'has_data'     => array() !== $quantities,
         );

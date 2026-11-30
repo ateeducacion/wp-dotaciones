@@ -76,14 +76,14 @@ final class DemoSource {
      */
     public static function lines(): array {
         return array(
-            'L1P1' => array( 'Kit de iniciación', 'Equipamiento', 'Modelo A' ),
-            'L1P2' => array( 'Kit de iniciación por lotes', 'Equipamiento', 'Modelo B' ),
-            'L1P3' => array( 'Kit intermedio con batería', 'Equipamiento', 'Modelo C' ),
-            'L2P1' => array( 'Kit de montaje', 'Equipamiento', 'Modelo D' ),
-            'L3P1' => array( 'Equipo compacto con sensores', 'Equipamiento', 'Modelo E' ),
-            'L4P1' => array( 'Placa programable', 'Equipamiento', 'Modelo F' ),
-            'L5P1' => array( 'Cortadora', 'Taller', 'Modelo G' ),
-            'L5P2' => array( 'Impresora 3D', 'Taller', 'Modelo H' ),
+            'L1P1' => array( 'Kit de iniciación', 'Robótica', 'Robi Mini' ),
+            'L1P2' => array( 'Kit de iniciación por lotes', 'Robótica', 'Kit Zumbo' ),
+            'L1P3' => array( 'Kit intermedio con batería', 'Robótica', 'Brik Prime' ),
+            'L2P1' => array( 'Kit de montaje', 'Robótica', 'Kit Nexo' ),
+            'L3P1' => array( 'Equipo compacto con sensores', 'Robótica', 'Rover R2' ),
+            'L4P1' => array( 'Placa programable', 'Robótica', 'Placa Lumen' ),
+            'L5P1' => array( 'Cortadora', 'Cortadora láser', 'Láser Uno' ),
+            'L5P2' => array( 'Impresora 3D', 'Impresora 3D', 'Trazo 3D' ),
         );
     }
 

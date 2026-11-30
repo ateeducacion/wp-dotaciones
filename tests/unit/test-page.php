@@ -7,6 +7,7 @@
 
 use Dot\PublicFront\Page;
 use Dot\PublicFront\Views;
+use Dot\Repository\Store;
 use Dot\Source\DemoSource;
 
 /**
@@ -91,10 +92,36 @@ class Test_Page extends WP_UnitTestCase {
         $html = $this->html( $user );
         $this->assertStringContainsString( 'CENTRO ALFA', $html );
         $this->assertStringContainsString( 'Kit de iniciación', $html );
-        $this->assertStringNotContainsString( 'Buscar por nombre', $html, 'sin filtros: solo tiene un centro' );
+        $this->assertStringNotContainsString( 'id="dot-q"', $html, 'sin filtros: solo tiene un centro' );
         foreach ( $this->foreign_names( array( '90000001' ) ) as $name ) {
             $this->assertStringNotContainsString( $name, $html );
         }
+    }
+
+    /**
+     * La ficha enseña primero lo que el centro recibe, y aparte lo que no.
+     */
+    public function test_the_centre_shows_what_it_gets_first() {
+        $user     = $this->person( 'dot_school_head', '90000001' );
+        $html     = $this->html( $user );
+        $centre   = Store::snapshot()['centres']['90000001'];
+        $assigned = count( array_filter( $centre['quantities'] ) );
+
+        $this->assertGreaterThan( 1, $assigned );
+        $this->assertLessThan( count( $centre['quantities'] ), $assigned, 'la demostración le deja algún material sin asignar' );
+        $this->assertSame( $assigned, substr_count( $html, 'class="dot-item"' ), 'una tarjeta por material que recibe' );
+        $this->assertStringContainsString( 'Su centro recibe <strong>' . $assigned . ' materiales</strong>', $html );
+        $this->assertStringContainsString( '<h3 class="dot-item-name">Robi Mini</h3>', $html, 'el modelo, que es por lo que se conoce el material' );
+        $this->assertStringContainsString( '<p class="dot-item-desc">Kit de iniciación</p>', $html );
+        $this->assertStringContainsString( 'Criterio de reparto', $html );
+        $this->assertStringContainsString( 'no se asignan a este centro', $html );
+        $this->assertStringNotContainsString( 'Datos del centro', $html );
+        $this->assertStringNotContainsString( 'Lote', $html );
+        $this->assertStringNotContainsString( 'Sin dato', $html, 'solo se dice cuando ocurre' );
+
+        $mentor = $this->html( $this->person( 'dot_mentor', '', '90700001' ), array( 'centro' => '90000001' ) );
+        $this->assertStringContainsString( 'Este centro recibe', $mentor );
+        $this->assertStringContainsString( 'Volver a la lista de centros', $mentor );
     }
 
     /**
@@ -134,10 +161,10 @@ class Test_Page extends WP_UnitTestCase {
 
         $this->assertSame( 'list', $model['state'] );
         $this->assertEqualsCanonicalizing( $codes, array_map( 'strval', array_keys( $model['rows'] ) ) );
-        $this->assertSame( count( $codes ), $model['scope_size'] );
+        $this->assertSame( count( $codes ), $model['total'] );
 
         $html = $this->html( $user );
-        $this->assertStringContainsString( 'Buscar por nombre', $html );
+        $this->assertStringContainsString( 'Buscar un centro', $html );
         $this->assertStringNotContainsString( 'id="dot-cep"', $html, 'un solo CEP: sin filtro de CEP' );
         $this->assertStringNotContainsString( 'id="dot-isla"', $html, 'una sola isla: sin filtro de isla' );
         foreach ( $this->foreign_names( $codes ) as $name ) {
@@ -150,6 +177,62 @@ class Test_Page extends WP_UnitTestCase {
     }
 
     /**
+     * La lista es una tabla de centros por materiales, con sus totales.
+     */
+    public function test_the_list_is_a_table_of_centres_by_materials() {
+        $user     = $this->person( 'dot_mentor', '', '90700001' );
+        $codes    = $this->demo_codes_of( '90700001' );
+        $model    = Page::model( $user, array(), self::BASE );
+        $snapshot = Store::snapshot();
+
+        $this->assertSame( $snapshot['centres']['90000002']['quantities'], $model['rows']['90000002']['quantities'] );
+        $expected = 0;
+        foreach ( $codes as $code ) {
+            $expected += (int) ( $snapshot['centres'][ $code ]['quantities']['L1P1'] ?? 0 );
+        }
+        $this->assertSame( $expected, $model['totals']['L1P1'] );
+
+        $html = $this->html( $user );
+        $this->assertStringContainsString( '<th scope="col" class="dot-qty" title="Kit de iniciación">Robi Mini</th>', $html );
+        $this->assertStringContainsString( '<tfoot>', $html );
+        $this->assertSame( count( $codes ), substr_count( $html, '<option value="CENTRO' ) + substr_count( $html, '<option value="OFICINA' ), 'el autocompletado solo ofrece sus centros' );
+        $this->assertStringContainsString( 'id="dot-municipio"', $html, 'su CEP tiene más de un municipio' );
+        $this->assertStringNotContainsString( 'tipos de material', $html );
+    }
+
+    /**
+     * Se filtra por municipio y por material, y el CEP acota los municipios.
+     */
+    public function test_filtering_by_municipality_and_material() {
+        $user     = $this->person( 'dot_programme_manager' );
+        $snapshot = Store::snapshot();
+
+        $town = Page::model( $user, array( 'municipio' => 'MUNICIPIO B' ), self::BASE );
+        $this->assertEqualsCanonicalizing( array( '90000003', '90000004' ), array_map( 'strval', array_keys( $town['rows'] ) ) );
+
+        $with = array();
+        foreach ( $snapshot['centres'] as $code => $centre ) {
+            if ( ( $centre['quantities']['L5P1'] ?? 0 ) > 0 ) {
+                $with[] = (string) $code;
+            }
+        }
+        $this->assertGreaterThan( 1, count( $with ) );
+        $this->assertLessThan( count( $snapshot['centres'] ), count( $with ) );
+
+        $material = Page::model( $user, array( 'material' => 'L5P1' ), self::BASE );
+        $this->assertEqualsCanonicalizing( $with, array_map( 'strval', array_keys( $material['rows'] ) ) );
+
+        $html = $this->html( $user, array( 'material' => 'L5P1' ) );
+        $this->assertStringContainsString( count( $with ) . ' centros reciben Láser Uno', $html );
+        $this->assertStringContainsString( 'aria-current="true"', $html, 'el material elegido queda marcado' );
+        $this->assertStringContainsString( 'class="dot-qty is-on"', $html, 'y su columna, resaltada' );
+        $this->assertStringContainsString( 'name="material" value="L5P1"', $html, 'buscar conserva el material' );
+
+        $cep = Page::model( $user, array( 'cep' => '90700003' ), self::BASE );
+        $this->assertSame( array( 'MUNICIPIO E', 'MUNICIPIO F' ), array_keys( $cep['municipalities'] ) );
+    }
+
+    /**
      * Los filtros no amplían el ámbito: un CEP ajeno en la URL se ignora.
      */
     public function test_filters_cannot_widen_the_scope() {
@@ -157,15 +240,19 @@ class Test_Page extends WP_UnitTestCase {
         $model = Page::model(
             $user,
             array(
-                'cep'  => '90700003',
-                'isla' => 'ISLA DOS',
-                'q'    => '90',
+                'cep'       => '90700003',
+                'isla'      => 'ISLA DOS',
+                'municipio' => 'MUNICIPIO E',
+                'material'  => 'L9P9',
+                'q'         => '90',
             ),
             self::BASE
         );
 
         $this->assertSame( '', $model['filters']['cep'] );
         $this->assertSame( '', $model['filters']['isla'] );
+        $this->assertSame( '', $model['filters']['municipio'] );
+        $this->assertSame( '', $model['filters']['material'] );
         $this->assertEqualsCanonicalizing( $this->demo_codes_of( '90700001' ), array_map( 'strval', array_keys( $model['rows'] ) ) );
     }
 
@@ -179,6 +266,7 @@ class Test_Page extends WP_UnitTestCase {
         $this->assertSame( count( DemoSource::centres() ), $all['total'] );
         $this->assertCount( 3, $all['ceps'] );
         $this->assertCount( 2, $all['islands'] );
+        $this->assertCount( 6, $all['municipalities'] );
 
         $by_name = Page::model( $user, array( 'q' => 'iota' ), self::BASE );
         $this->assertSame( array( '90000009' ), array_map( 'strval', array_keys( $by_name['rows'] ) ), 'sin mayúsculas' );
@@ -205,9 +293,9 @@ class Test_Page extends WP_UnitTestCase {
     }
 
     /**
-     * La lista se pagina cuando es larga.
+     * La lista sale entera: el total y el autocompletado cuentan con todos.
      */
-    public function test_long_lists_are_paginated() {
+    public function test_long_lists_are_not_paginated() {
         $centres = array();
         for ( $i = 1; $i <= 60; $i++ ) {
             $centres[ sprintf( '9%07d', $i ) ] = array( sprintf( 'CENTRO %02d', $i ), '90700001 - CEP', 'ISLA', 1, 0 );
@@ -215,14 +303,10 @@ class Test_Page extends WP_UnitTestCase {
         $this->publish_grid( $this->grid( $centres ) );
         $user = $this->person( 'dot_programme_manager' );
 
-        $first = Page::model( $user, array(), self::BASE );
-        $this->assertSame( 3, $first['pages'] );
-        $this->assertCount( Page::PER_PAGE, $first['rows'] );
-
-        $last = Page::model( $user, array( 'pagina' => '99' ), self::BASE );
-        $this->assertSame( 3, $last['page'] );
-        $this->assertCount( 10, $last['rows'] );
-        $this->assertStringContainsString( 'aria-current="page"', Views::page( $last ) );
+        $model = Page::model( $user, array( 'pagina' => '2' ), self::BASE );
+        $this->assertCount( 60, $model['rows'] );
+        $this->assertSame( 60, $model['totals']['L1'] );
+        $this->assertStringNotContainsString( 'pagination', Views::page( $model ) );
     }
 
     /**
@@ -233,12 +317,16 @@ class Test_Page extends WP_UnitTestCase {
 
         $zero = $this->html( $user, array( 'centro' => '90000007' ) );
         $this->assertStringContainsString( 'no tiene material asignado', $zero );
-        $this->assertStringContainsString( '<strong>0</strong>', $zero );
+        $this->assertStringNotContainsString( 'class="dot-item"', $zero );
 
         $missing = $this->html( $user, array( 'centro' => '90000011' ) );
         $this->assertStringContainsString( 'no tiene datos de este centro', $missing );
         $this->assertStringContainsString( 'Sin dato', $missing );
         $this->assertStringContainsString( 'Sin CEP asignado', $missing );
+
+        $list = $this->html( $user );
+        $this->assertStringContainsString( '<td class="dot-qty is-zero">0</td>', $list );
+        $this->assertStringContainsString( '<abbr title="Sin dato en la hoja">?</abbr>', $list );
     }
 
     /**

@@ -35,13 +35,14 @@ ai_assistance:
 2. **Roles.** Decidir qué rol del sitio de destino recibe cada capacidad: los
    cuatro roles propios del snippet de roles, o los que ya existan con el
    filtro `dot_role_caps` en un snippet de despliegue.
-3. **Quién es dirección.** El subsitio no lee hoy el directorio corporativo. O
-   se asigna el rol a mano, o se adapta allí el snippet de inicio de sesión que
-   ya usan otros subsitios de la red para que dé el rol de equipo directivo
-   (y rellene `codigo`).
-4. **Mentorías y asesorías.** Asignarles su rol. Si el centro de su cuenta es
-   su CEP, no hay que hacer nada más; si no, la administración fija el CEP de
-   referencia en su perfil.
+3. **Quién es dirección.** Desplegar en el subsitio el snippet que consulta el
+   directorio corporativo al iniciar sesión, adaptado del que ya usa otro
+   subsitio de la red: da el rol de equipo directivo y rellena `codigo`
+   (ADR-0016). Hay que guardar allí la contraseña de lectura del directorio y
+   probarlo con una dirección real.
+4. **Mentorías y asesorías.** Conseguir del programa la relación de personas
+   con su usuario de inicio de sesión y su CEP, y pegarla en Herramientas →
+   Dotaciones → «Mentorías y asesorías» (ADR-0016).
 5. **Conexión con la hoja.** Crear una cuenta de servicio de Google en un
    proyecto institucional, con la API de Sheets habilitada; compartir la hoja
    con ella **como lectora**; comprobar que el servidor llega a

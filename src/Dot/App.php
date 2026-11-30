@@ -9,6 +9,7 @@ namespace Dot;
 
 use Dot\Access\Capabilities;
 use Dot\Access\CentreLock;
+use Dot\Access\Roster;
 use Dot\Admin\AdminPage;
 use Dot\Admin\UserFields;
 use Dot\PublicFront\Page;
@@ -45,6 +46,7 @@ final class App {
             add_action( $hook . Store::SNAPSHOT, array( Store::class, 'forget' ) );
         }
         CentreLock::register();
+        Roster::register();
         SyncActions::register();
         AdminPage::register();
         UserFields::register();

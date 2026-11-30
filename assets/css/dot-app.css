@@ -98,9 +98,18 @@ body.dot main { flex: 1 0 auto; }
 .dot-app .dot-figure span { font-size: 12.5px; color: var(--dot-text-2); }
 
 /* Filtros */
-.dot-app .dot-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; align-items: center; }
+.dot-app .dot-filters { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-bottom: 14px; align-items: flex-end; }
+.dot-app .dot-filters .form-label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--dot-text-2); }
 .dot-app .dot-filter-q { flex: 2 1 18rem; }
 .dot-app .dot-filter-select { flex: 1 1 12rem; }
+
+/* Los materiales, para quedarse con los centros que reciben uno */
+.dot-app .dot-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.dot-app .dot-chips > span { flex-basis: 100%; font-size: 13px; font-weight: 600; color: var(--dot-text-2); }
+.dot-app .dot-chip { padding: 6px 14px; border: 1px solid #b9c1ca; border-radius: 999px; background: #fff; color: var(--dot-text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.dot-app .dot-chip:hover { border-color: var(--dot-brand); color: var(--dot-brand); }
+.dot-app .dot-chip.is-on { background: var(--dot-brand); border-color: var(--dot-brand); color: #fff; }
+.dot-app .dot-count { margin: 0 0 12px; font-weight: 600; }
 
 /* Estados */
 .dot-app .dot-state { display: inline-block; padding: .25em .7em; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -110,11 +119,26 @@ body.dot main { flex: 1 0 auto; }
 .dot-app .dot-state-plan { background: var(--dot-brand-cont); color: var(--dot-brand); }
 .dot-app .dot-state-none { background: var(--dot-sup-2); color: var(--dot-text-2); }
 
-/* Ficha */
-.dot-app .dot-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 12px 24px; margin: 0; }
-.dot-app .dot-facts dt { font-size: 12.5px; color: var(--dot-text-2); font-weight: 600; }
-.dot-app .dot-facts dd { margin: 0; font-weight: 600; }
-.dot-app .dot-criteria { margin-top: 4px; font-weight: 400; font-size: 13px; }
+/* Ficha: una tarjeta por material que el centro recibe, y aparte lo que no */
+.dot-app .dot-lead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
+.dot-app .dot-lead p { margin: 0; }
+.dot-app .dot-lead-text { font-size: 18px; }
+.dot-app .dot-lead-states { display: flex; flex-wrap: wrap; gap: 8px; }
+.dot-app .dot-items { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: 16px; }
+.dot-app .dot-item { background: #fff; border: 1px solid var(--dot-line); border-radius: var(--dot-r); padding: 20px; }
+.dot-app .dot-item-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.dot-app .dot-item-top .dot-state { margin-left: auto; }
+.dot-app .dot-item-icon { display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; border-radius: 10px; background: var(--dot-brand-cont); color: var(--dot-brand); font-size: 22px; }
+.dot-embedded .dot-item-icon { display: none; }
+.dot-app .dot-item-qty { margin: 0; font-size: 14px; color: var(--dot-text-2); }
+.dot-app .dot-item-qty strong { font-size: 34px; line-height: 1; letter-spacing: -.03em; color: var(--dot-text); font-variant-numeric: tabular-nums; }
+.dot-app .dot-item-name { margin: 0; font-size: 17px; font-weight: 700; }
+.dot-app .dot-item-desc { margin: 0; font-size: 14px; color: var(--dot-text-2); }
+/* `dot-card-title` es flex y se come el triángulo: aquí hace falta para que se vea que se abre. */
+.dot-app .dot-rest > summary { display: list-item; }
+.dot-app .dot-rest ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.dot-app .dot-rest span { color: var(--dot-text-2); }
+.dot-app .dot-criteria { margin-top: 10px; font-weight: 400; font-size: 13px; }
 .dot-app .dot-criteria summary { color: var(--dot-brand); cursor: pointer; }
 .dot-app .dot-criteria p { margin: 6px 0 0; color: var(--dot-text-2); max-width: 46rem; }
 
@@ -125,8 +149,19 @@ body.dot main { flex: 1 0 auto; }
 .dot-app .dot-table td,
 .dot-app .dot-table th { padding: 12px 10px; vertical-align: middle; }
 .dot-app .dot-table .dot-num { font-variant-numeric: tabular-nums; font-size: 15px; }
-.dot-app .dot-table tr.dot-row--zero td,
-.dot-app .dot-table tr.dot-row--zero th { color: var(--dot-text-2); }
+
+/* Centros por materiales: una fila por centro y una columna por material */
+.dot-app .dot-matrix tbody th { position: sticky; left: 0; z-index: 1; min-width: 15rem; font-weight: 400; }
+.dot-app .dot-matrix .dot-row-meta { display: block; font-size: 12.5px; color: var(--dot-text-2); }
+.dot-app .dot-matrix .dot-row-sum { display: none; font-size: 13px; font-weight: 600; }
+.dot-app .dot-matrix .dot-qty { min-width: 4.5rem; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dot-app .dot-matrix thead .dot-qty { font-size: 12.5px; white-space: normal; vertical-align: bottom; }
+.dot-app .dot-matrix .is-zero { color: var(--dot-text-2); font-weight: 400; }
+.dot-app .dot-matrix .is-on { background: #eef3fa; }
+.dot-app .dot-matrix thead .is-on { background: var(--dot-brand-cont); color: var(--dot-brand-dark); }
+.dot-app .dot-matrix tfoot th,
+.dot-app .dot-matrix tfoot td { background: var(--dot-sup-2); font-weight: 700; border-top: 2px solid #cfd5dc; }
+.dot-app .dot-matrix abbr { text-decoration: none; cursor: help; }
 
 /* Al sincronizar, el botón avisa de que está trabajando. */
 .dot-is-busy::before { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: .5em; vertical-align: -.15em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: dot-spin .8s linear infinite; }
@@ -140,6 +175,13 @@ body.dot main { flex: 1 0 auto; }
 /* Móvil: cada fila de tabla se convierte en una tarjeta con sus rótulos. */
 @media (max-width: 640px) {
     .dot-yo-txt { display: none; }
+    /* Las cantidades no caben: cada centro enseña su resumen y se abre su ficha. */
+    .dot-app .dot-matrix thead,
+    .dot-app .dot-matrix tfoot,
+    .dot-app .dot-matrix .dot-qty,
+    .dot-app .dot-matrix-note { display: none; }
+    .dot-app .dot-matrix .dot-row-sum { display: block; }
+    .dot-app .dot-matrix tbody th { display: block; min-width: 0; }
     .dot-app .dot-table--stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
     .dot-app .dot-table--stack tr { display: block; border-bottom: 1px solid var(--dot-line); padding: 6px 0; }
     .dot-app .dot-table--stack td { display: flex; justify-content: space-between; gap: 1rem; border: 0; padding: 5px 14px; text-align: right; }

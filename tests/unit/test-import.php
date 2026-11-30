@@ -62,7 +62,7 @@ class Test_Import extends WP_UnitTestCase {
         $snapshot = $parsed['snapshot'];
         $this->assertSame( array_keys( DemoSource::lines() ), array_keys( $snapshot['lines'] ), 'solo las líneas del programa, sin la cancelada ni la de otro programa' );
         $this->assertCount( count( DemoSource::centres() ), $snapshot['centres'] );
-        $this->assertSame( 'Equipamiento', $snapshot['lines']['L1P1']['device'] );
+        $this->assertSame( 'Robótica', $snapshot['lines']['L1P1']['device'] );
         $this->assertSame( 'Previsto', $snapshot['lines']['L1P1']['status'] );
         $this->assertSame( '2025', $snapshot['lines']['L1P1']['year'] );
 

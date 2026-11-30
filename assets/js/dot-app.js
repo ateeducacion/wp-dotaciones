@@ -31,6 +31,10 @@
                 visible++;
             }
         } );
+        // El total que pinta el servidor no cuenta con lo que se escribe aquí.
+        if ( table.tFoot ) {
+            table.tFoot.hidden = '' !== needle;
+        }
         const status = document.getElementById( input.getAttribute( 'data-dot-live-status' ) );
         if ( status ) {
             status.textContent = 1 === visible ? 'Se muestra 1 centro.' : 'Se muestran ' + visible + ' centros.';

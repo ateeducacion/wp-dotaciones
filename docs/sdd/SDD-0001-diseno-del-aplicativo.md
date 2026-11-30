@@ -60,8 +60,8 @@ fila de subtotales      sin código
 
 1. `Page::render()` (shortcode `[dot_allocations]`) toma la petición GET.
 2. `Guard::scope()` resuelve los códigos de la persona contra la instantánea.
-3. `Page::model()` recorta `centro`, `cep`, `isla`, `q` y `pagina` contra ese
-   ámbito y prepara la lista o la ficha.
+3. `Page::model()` recorta `centro`, `cep`, `isla`, `municipio`, `material` y
+   `q` contra ese ámbito y prepara la tabla de centros o la ficha (ADR-0015).
 4. `Views::page()` pinta, escapando cada valor.
 
 En `template_redirect` la página se marca como no almacenable y `noindex`.
@@ -85,9 +85,10 @@ En `template_redirect` la página se marca como no almacenable y `noindex`.
 | `list` | Más de un centro en el ámbito |
 | `centre` | Un centro pedido y permitido, o el único del ámbito |
 
-La página se sirve como documento propio con pestañas (ADR-0013): la consulta,
-«Sincronización» para quien tiene `dot_sync` y «Ayuda». El panel de
-sincronización es el mismo en Herramientas → Dotaciones.
+La página se sirve como documento propio (ADR-0013). Quien tiene `dot_sync` ve
+dos pestañas, la consulta y «Sincronización»; los demás, solo la consulta, sin
+pestañas (ADR-0015). El panel de sincronización es el mismo en Herramientas →
+Dotaciones.
 
 ## 7. Seguridad
 
