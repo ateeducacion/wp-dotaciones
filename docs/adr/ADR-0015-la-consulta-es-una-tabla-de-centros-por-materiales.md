@@ -108,3 +108,13 @@ Opción 2.
   sincronización. No es una capa nueva.
 - El icono de cada tarjeta sale de «Dispositivo» por palabras (`robot`,
   `impresora`, `cortadora`); lo que no reconoce lleva una caja.
+
+## Adenda (2026-12-01)
+
+- **Orden**: cada cabecera de la tabla es un enlace que la ordena por esa
+  columna (`orden` y `dir` en la dirección, recortados en `Page::sort_order()`): los
+  nombres de la A a la Z y las cantidades de más a menos al primer clic, al
+  revés al segundo. Es un enlace y no un guion por lo mismo que los materiales:
+  funciona sin JavaScript y el total y el autocompletado siguen cuadrando.
+- **Centros sin dotación**: una casilla del formulario (`dotados`) los esconde.
+  Solo se ofrece cuando en el ámbito hay alguno, y dice cuántos son.

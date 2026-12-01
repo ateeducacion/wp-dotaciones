@@ -8,6 +8,17 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.0.2] — 2026-12-01
+
+### Añadido
+
+- La tabla de centros se ordena por cualquier columna pulsando su cabecera: por nombre, o por la cantidad de un material de más a menos; volver a pulsar invierte el orden
+- Casilla «Ocultar centros sin dotación» en los filtros, cuando en el ámbito hay centros que no reciben nada
+
+### Cambiado
+
+- Sincronización: cuando Google deniega el acceso, el aviso dice si falta habilitar la API de Google Sheets o compartir la hoja, y con qué dirección hay que compartirla
+
 ## [0.0.1] — 2026-11-30
 
 ### Añadido

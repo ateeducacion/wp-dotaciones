@@ -62,7 +62,7 @@ final class GoogleSheetsSource {
                 ),
             )
         );
-        $body     = self::body( $response, 'leer la hoja' );
+        $body     = self::body( $response, 'leer la hoja', $credentials['client_email'] );
         $values   = $body['values'] ?? null;
         if ( ! is_array( $values ) ) {
             throw new SyncException( 'Google ha respondido sin datos: la pestaña está vacía o no es la de las dotaciones.' );
@@ -136,16 +136,21 @@ final class GoogleSheetsSource {
      *
      * @param array|\WP_Error $response HTTP response.
      * @param string          $doing    What was being attempted, for the message.
+     * @param string          $account  Service account address, to say whom the sheet must be shared with.
      * @return array<string, mixed>
      * @throws SyncException On transport errors, HTTP errors or invalid JSON.
      */
-    private static function body( $response, string $doing ): array {
+    private static function body( $response, string $doing, string $account = '' ): array {
         if ( is_wp_error( $response ) ) {
             throw new SyncException( 'No se pudo conectar con Google para ' . esc_html( $doing ) . '. Puede que el servidor no tenga salida a Internet o que Google no esté disponible; los datos publicados no se han tocado.' );
         }
         $status = (int) wp_remote_retrieve_response_code( $response );
         if ( 401 === $status || 403 === $status ) {
-            throw new SyncException( 'Google ha denegado el acceso al ' . esc_html( $doing ) . ' (' . (int) $status . '). Compruebe que la hoja está compartida, como lectora, con la cuenta de servicio.' );
+            // De la respuesta de Google solo se mira el motivo; no se enseña nunca.
+            if ( false !== strpos( (string) wp_remote_retrieve_body( $response ), 'SERVICE_DISABLED' ) ) {
+                throw new SyncException( 'Google ha denegado el acceso al ' . esc_html( $doing ) . ' (' . (int) $status . '): la API de Google Sheets no está habilitada en el proyecto de la cuenta de servicio. Habilítela en la consola de Google Cloud y vuelva a intentarlo pasados unos minutos.' );
+            }
+            throw new SyncException( 'Google ha denegado el acceso al ' . esc_html( $doing ) . ' (' . (int) $status . '). Compruebe que la hoja está compartida, como lectora, con la cuenta de servicio' . ( '' !== $account ? ' ' . esc_html( $account ) : '' ) . '. Es una dirección propia: no basta con que la hoja esté compartida con quien creó esa cuenta.' );
         }
         if ( 404 === $status ) {
             throw new SyncException( 'Google no encuentra la hoja o la pestaña configurada (404).' );

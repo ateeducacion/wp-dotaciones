@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Dot
- * @version 0.0.1
+ * @version 0.0.2
  */
 
 // phpcs:disable
@@ -1335,7 +1335,7 @@ final class GoogleSheetsSource {
                 ),
             )
         );
-        $body     = self::body( $response, 'leer la hoja' );
+        $body     = self::body( $response, 'leer la hoja', $credentials['client_email'] );
         $values   = $body['values'] ?? null;
         if ( ! is_array( $values ) ) {
             throw new SyncException( 'Google ha respondido sin datos: la pestaña está vacía o no es la de las dotaciones.' );
@@ -1412,13 +1412,18 @@ final class GoogleSheetsSource {
 
 
 
-    private static function body( $response, string $doing ): array {
+
+    private static function body( $response, string $doing, string $account = '' ): array {
         if ( is_wp_error( $response ) ) {
             throw new SyncException( 'No se pudo conectar con Google para ' . esc_html( $doing ) . '. Puede que el servidor no tenga salida a Internet o que Google no esté disponible; los datos publicados no se han tocado.' );
         }
         $status = (int) wp_remote_retrieve_response_code( $response );
         if ( 401 === $status || 403 === $status ) {
-            throw new SyncException( 'Google ha denegado el acceso al ' . esc_html( $doing ) . ' (' . (int) $status . '). Compruebe que la hoja está compartida, como lectora, con la cuenta de servicio.' );
+
+            if ( false !== strpos( (string) wp_remote_retrieve_body( $response ), 'SERVICE_DISABLED' ) ) {
+                throw new SyncException( 'Google ha denegado el acceso al ' . esc_html( $doing ) . ' (' . (int) $status . '): la API de Google Sheets no está habilitada en el proyecto de la cuenta de servicio. Habilítela en la consola de Google Cloud y vuelva a intentarlo pasados unos minutos.' );
+            }
+            throw new SyncException( 'Google ha denegado el acceso al ' . esc_html( $doing ) . ' (' . (int) $status . '). Compruebe que la hoja está compartida, como lectora, con la cuenta de servicio' . ( '' !== $account ? ' ' . esc_html( $account ) : '' ) . '. Es una dirección propia: no basta con que la hoja esté compartida con quien creó esa cuenta.' );
         }
         if ( 404 === $status ) {
             throw new SyncException( 'Google no encuentra la hoja o la pestaña configurada (404).' );
@@ -3217,9 +3222,9 @@ final class Views {
         }
 
         $html .= '<div class="dot-card p-0"><div class="table-responsive"><table class="table table-hover dot-table dot-matrix mb-0" id="dot-centres">';
-        $html .= '<thead><tr><th scope="col">Centro</th>';
+        $html .= '<thead><tr>' . self::sort_head( $m, 'nombre', 'Centro', '' );
         foreach ( $lines as $key => $line ) {
-            $html .= '<th scope="col" class="dot-qty' . ( (string) $key === $picked ? ' is-on' : '' ) . '" title="' . esc_attr( (string) $line['title'] ) . '">' . esc_html( self::line_name( (array) $line ) ) . '</th>';
+            $html .= self::sort_head( $m, (string) $key, self::line_name( (array) $line ), ' class="dot-qty' . ( (string) $key === $picked ? ' is-on' : '' ) . '" title="' . esc_attr( (string) $line['title'] ) . '"' );
         }
         $html    .= '</tr></thead><tbody>';
         $with_cep = count( (array) $m['ceps'] ) > 1;
@@ -3237,6 +3242,66 @@ final class Views {
         }
         $html .= '</table></div></div>';
         return $html . '<p class="dot-note dot-matrix-note">Cada cifra son las unidades asignadas al centro; «0» significa que ese material no se le asigna. Pulse un centro para ver su ficha, con el estado y el criterio de reparto de cada material.</p>';
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    private static function sort_head( array $m, string $key, string $label, string $attrs ): string {
+        $sort = (array) $m['sort'];
+        $dir  = 'nombre' === $key ? 'asc' : 'desc';
+        $aria = '';
+        if ( $sort['by'] === $key ) {
+            $dir  = 'asc' === $sort['dir'] ? 'desc' : 'asc';
+            $aria = ' aria-sort="' . ( 'asc' === $sort['dir'] ? 'ascending' : 'descending' ) . '"';
+        }
+        $link = self::url(
+            $m,
+            array(
+                'orden' => $key,
+                'dir'   => $dir,
+            )
+        );
+        return '<th scope="col"' . $attrs . $aria . '><a href="' . esc_url( $link ) . '">' . esc_html( $label ) . '</a></th>';
+    }
+
+
+
+
+
+
+
+
+    private static function url( array $m, array $change ): string {
+        $args = array_merge( (array) $m['filters'], self::sort_args( $m ), $change );
+        return add_query_arg( array_map( 'rawurlencode', array_filter( array_map( 'strval', $args ), 'strlen' ) ), (string) $m['base'] );
+    }
+
+
+
+
+
+
+
+    private static function sort_args( array $m ): array {
+        $sort = (array) $m['sort'];
+        if ( 'nombre' === $sort['by'] && 'asc' === $sort['dir'] ) {
+            return array();
+        }
+        return array(
+            'orden' => (string) $sort['by'],
+            'dir'   => (string) $sort['dir'],
+        );
     }
 
 
@@ -3294,8 +3359,9 @@ final class Views {
         $filters = (array) $m['filters'];
         $html    = '<form class="dot-filters" method="get" action="' . esc_url( strtok( (string) $m['base'], '?' ) ) . '" role="search" aria-label="Buscar centros">';
         $html   .= self::base_inputs( (string) $m['base'] );
-        if ( '' !== $filters['material'] ) {
-            $html .= '<input type="hidden" name="material" value="' . esc_attr( (string) $filters['material'] ) . '">';
+
+        foreach ( array_filter( array_merge( array( 'material' => (string) $filters['material'] ), self::sort_args( $m ) ), 'strlen' ) as $name => $value ) {
+            $html .= '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">';
         }
         $html .= '<div class="dot-filter-q"><label class="form-label" for="dot-q">Buscar un centro</label>';
         $html .= '<input class="form-control" type="search" id="dot-q" name="q" maxlength="80" list="dot-centres-list" placeholder="Escriba el nombre o el código" value="' . esc_attr( (string) $filters['q'] ) . '" data-dot-live-filter="dot-centres" data-dot-live-status="dot-live" autocomplete="off">';
@@ -3304,14 +3370,19 @@ final class Views {
             $html .= '<option value="' . esc_attr( $row['name'] ) . '" label="' . esc_attr( $row['code'] . ' · ' . $row['municipality'] ) . '"></option>';
         }
         $html .= '</datalist></div>';
-        if ( count( (array) $m['ceps'] ) > 1 ) {
-            $html .= self::select( 'dot-cep', 'cep', 'CEP de referencia', 'Todos los CEP', (array) $m['ceps'], (string) $filters['cep'] );
+
+        foreach ( array(
+            'cep'       => array( 'ceps', 'CEP de referencia', 'Todos los CEP' ),
+            'isla'      => array( 'islands', 'Isla', 'Todas las islas' ),
+            'municipio' => array( 'municipalities', 'Municipio', 'Todos los municipios' ),
+        ) as $name => $select ) {
+            $options = (array) $m[ $select[0] ];
+            if ( count( $options ) > 1 ) {
+                $html .= self::select( 'dot-' . $name, $name, $select[1], $select[2], $options, (string) $filters[ $name ] );
+            }
         }
-        if ( count( (array) $m['islands'] ) > 1 ) {
-            $html .= self::select( 'dot-isla', 'isla', 'Isla', 'Todas las islas', (array) $m['islands'], (string) $filters['isla'] );
-        }
-        if ( count( (array) $m['municipalities'] ) > 1 ) {
-            $html .= self::select( 'dot-municipio', 'municipio', 'Municipio', 'Todos los municipios', (array) $m['municipalities'], (string) $filters['municipio'] );
+        if ( $m['without'] > 0 || '' !== $filters['dotados'] ) {
+            $html .= '<div class="dot-filter-check form-check"><input class="form-check-input" type="checkbox" id="dot-dotados" name="dotados" value="1"' . checked( '1', (string) $filters['dotados'], false ) . '> <label class="form-check-label" for="dot-dotados">Ocultar centros sin dotación (' . (int) $m['without'] . ')</label></div>';
         }
         $html .= '<button type="submit" class="btn btn-primary dot-btn">Buscar</button>';
         if ( array_filter( $filters, 'strlen' ) ) {
@@ -3331,12 +3402,10 @@ final class Views {
 
     private static function chips( array $m ): string {
         $picked = (string) $m['filters']['material'];
-        $others = array_filter( array_diff_key( (array) $m['filters'], array( 'material' => '' ) ), 'strlen' );
-        $url    = add_query_arg( array_map( 'rawurlencode', $others ), (string) $m['base'] );
         $html   = '<nav class="dot-chips" aria-labelledby="dot-chips-label"><span id="dot-chips-label">Ver qué centros reciben…</span>';
-        $html  .= self::chip( 'Todo el material', '', $url, '' === $picked );
+        $html  .= self::chip( 'Todo el material', '', self::url( $m, array( 'material' => '' ) ), '' === $picked );
         foreach ( (array) $m['lines'] as $key => $line ) {
-            $html .= self::chip( self::line_name( (array) $line ), (string) $line['title'], add_query_arg( 'material', rawurlencode( (string) $key ), $url ), (string) $key === $picked );
+            $html .= self::chip( self::line_name( (array) $line ), (string) $line['title'], self::url( $m, array( 'material' => (string) $key ) ), (string) $key === $picked );
         }
         return $html . '</nav>';
     }
@@ -3506,7 +3575,7 @@ final class Views {
         $query = (string) wp_parse_url( $base, PHP_URL_QUERY );
         parse_str( $query, $args );
         foreach ( $args as $key => $value ) {
-            if ( is_scalar( $value ) && ! in_array( $key, array( 'q', 'cep', 'isla', 'municipio', 'material', 'centro' ), true ) ) {
+            if ( is_scalar( $value ) && ! in_array( $key, array( 'q', 'cep', 'isla', 'municipio', 'material', 'dotados', 'orden', 'dir', 'centro' ), true ) ) {
                 $html .= '<input type="hidden" name="' . esc_attr( (string) $key ) . '" value="' . esc_attr( (string) $value ) . '">';
             }
         }
@@ -3992,6 +4061,7 @@ final class Page {
             'isla'      => self::among( $query, 'isla', $islands ),
             'municipio' => '',
             'material'  => self::among( $query, 'material', $lines ),
+            'dotados'   => '1' === self::arg( $query, 'dotados' ) ? '1' : '',
             'q'         => mb_substr( self::arg( $query, 'q' ), 0, 80 ),
         );
 
@@ -4007,7 +4077,21 @@ final class Page {
         $municipalities       = self::options( $area, 'municipality', 'municipality' );
         $filters['municipio'] = self::among( $query, 'municipio', $municipalities );
 
-        $rows   = self::matching( $area, $filters );
+        $sort = self::sort_order( $query, $lines );
+        $rows = self::matching( $area, $filters, $sort );
+
+
+        $with    = array_filter(
+            $rows,
+            static function ( $row ) {
+                return $row['lines'] > 0;
+            }
+        );
+        $without = count( $rows ) - count( $with );
+        if ( '' !== $filters['dotados'] ) {
+            $rows = $with;
+        }
+
         $totals = array_fill_keys( array_keys( $lines ), 0 );
         foreach ( $rows as $row ) {
             foreach ( array_intersect_key( $row['quantities'], $totals ) as $key => $quantity ) {
@@ -4024,6 +4108,33 @@ final class Page {
             'rows'           => $rows,
             'total'          => count( $rows ),
             'totals'         => $totals,
+            'sort'           => $sort,
+            'without'        => $without,
+        );
+    }
+
+
+
+
+
+
+
+
+
+
+
+    private static function sort_order( array $query, array $lines ): array {
+        $by  = self::among( $query, 'orden', $lines );
+        $dir = self::arg( $query, 'dir' );
+        if ( '' === $by ) {
+            return array(
+                'by'  => 'nombre',
+                'dir' => 'desc' === $dir ? 'desc' : 'asc',
+            );
+        }
+        return array(
+            'by'  => $by,
+            'dir' => 'asc' === $dir ? 'asc' : 'desc',
         );
     }
 
@@ -4066,7 +4177,8 @@ final class Page {
 
 
 
-    private static function matching( array $centres, array $filters ): array {
+
+    private static function matching( array $centres, array $filters, array $sort ): array {
         $needle = Codes::fold( $filters['q'] );
         $rows   = array();
         foreach ( $centres as $code => $centre ) {
@@ -4078,10 +4190,17 @@ final class Page {
             }
             $rows[ $code ] = self::row( $centre );
         }
+        $sign = 'desc' === $sort['dir'] ? -1 : 1;
         uasort(
             $rows,
-            static function ( $a, $b ) {
-                return strcmp( Codes::fold( $a['name'] ), Codes::fold( $b['name'] ) );
+            static function ( $a, $b ) use ( $sort, $sign ) {
+                $by_name = strcmp( Codes::fold( $a['name'] ), Codes::fold( $b['name'] ) );
+                if ( 'nombre' === $sort['by'] ) {
+                    return $sign * $by_name;
+                }
+
+                $diff = (int) ( $a['quantities'][ $sort['by'] ] ?? -1 ) <=> (int) ( $b['quantities'][ $sort['by'] ] ?? -1 );
+                return 0 !== $diff ? $sign * $diff : $by_name;
             }
         );
         return $rows;
@@ -5040,7 +5159,8 @@ body.dot main { flex: 1 0 auto; }
 .dot-app .dot-filters { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-bottom: 14px; align-items: flex-end; }
 .dot-app .dot-filters .form-label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--dot-text-2); }
 .dot-app .dot-filter-q { flex: 2 1 18rem; }
-.dot-app .dot-filter-select { flex: 1 1 12rem; }
+.dot-app .dot-filter-select { flex: 1 1 13.5rem; }
+.dot-app .dot-filter-check { padding-bottom: 7px; white-space: nowrap; }
 
 /* Los materiales, para quedarse con los centros que reciben uno */
 .dot-app .dot-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
@@ -5095,6 +5215,11 @@ body.dot main { flex: 1 0 auto; }
 .dot-app .dot-matrix .dot-row-sum { display: none; font-size: 13px; font-weight: 600; }
 .dot-app .dot-matrix .dot-qty { min-width: 4.5rem; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dot-app .dot-matrix thead .dot-qty { font-size: 12.5px; white-space: normal; vertical-align: bottom; }
+/* Las cabeceras ordenan: son enlaces, y la columna por la que se ordena lleva su flecha. */
+.dot-app .dot-matrix thead a { color: inherit; text-decoration: none; }
+.dot-app .dot-matrix thead a:hover { color: var(--dot-brand); text-decoration: underline; }
+.dot-app .dot-matrix th[aria-sort="ascending"] a::after { content: " ▲"; font-size: 9px; }
+.dot-app .dot-matrix th[aria-sort="descending"] a::after { content: " ▼"; font-size: 9px; }
 .dot-app .dot-matrix .is-zero { color: var(--dot-text-2); font-weight: 400; }
 .dot-app .dot-matrix .is-on { background: #eef3fa; }
 .dot-app .dot-matrix thead .is-on { background: var(--dot-brand-cont); color: var(--dot-brand-dark); }

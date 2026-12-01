@@ -51,7 +51,9 @@ identificar el centro o el CEP de una persona, no ve ninguno.
 - **R3.** Buscador por nombre, código o municipio, sin distinguir mayúsculas ni
   tildes, que autocompleta con los centros del ámbito.
 - **R4.** Filtro por CEP, por isla y por municipio, solo cuando el ámbito tiene
-  más de uno; y por material, que deja los centros que lo reciben.
+  más de uno; por material, que deja los centros que lo reciben; y una casilla
+  que esconde los centros sin dotación, cuando los hay. La tabla se ordena por
+  cualquier columna.
 - **R5.** Total de cada material entre los centros que se muestran. No se suman
   unidades de materiales distintos.
 - **R6.** La lista sale entera, sin paginar.

@@ -60,8 +60,8 @@ fila de subtotales      sin código
 
 1. `Page::render()` (shortcode `[dot_allocations]`) toma la petición GET.
 2. `Guard::scope()` resuelve los códigos de la persona contra la instantánea.
-3. `Page::model()` recorta `centro`, `cep`, `isla`, `municipio`, `material` y
-   `q` contra ese ámbito y prepara la tabla de centros o la ficha (ADR-0015).
+3. `Page::model()` recorta `centro`, `cep`, `isla`, `municipio`, `material`,
+   `dotados`, `orden`, `dir` y `q` contra ese ámbito y prepara la tabla de centros o la ficha (ADR-0015).
 4. `Views::page()` pinta, escapando cada valor.
 
 En `template_redirect` la página se marca como no almacenable y `noindex`.

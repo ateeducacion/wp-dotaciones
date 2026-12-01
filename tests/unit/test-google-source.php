@@ -207,6 +207,41 @@ class Test_Google_Source extends WP_UnitTestCase {
     }
 
     /**
+     * Un acceso denegado dice cuál de sus dos causas es y con qué dirección compartir la hoja.
+     */
+    public function test_a_denied_access_says_what_to_fix() {
+        $token  = $this->response( 200, array( 'access_token' => 'TOKEN-SECRETO' ) );
+        $denied = array(
+            'error' => array(
+                'status'  => 'PERMISSION_DENIED',
+                'message' => 'The caller does not have permission: detalle interno',
+            ),
+        );
+        $this->fake( $token, $this->response( 403, $denied ) );
+        try {
+            GoogleSheetsSource::grid();
+            $this->fail( 'se esperaba un error' );
+        } catch ( SyncException $e ) {
+            $this->assertStringContainsString( 'lectora@proyecto-inventado.iam.gserviceaccount.com', $e->getMessage(), 'la dirección con la que hay que compartir la hoja' );
+            $this->assertStringContainsString( 'no basta', $e->getMessage(), 'la cuenta de servicio no hereda el acceso de quien la creó' );
+            $this->assertStringNotContainsString( 'API de Google Sheets', $e->getMessage() );
+            $this->assertStringNotContainsString( 'detalle interno', $e->getMessage() );
+        }
+
+        $denied['error']['details'] = array( array( 'reason' => 'SERVICE_DISABLED' ) );
+        remove_all_filters( 'pre_http_request' );
+        $this->fake( $token, $this->response( 403, $denied ) );
+        try {
+            GoogleSheetsSource::grid();
+            $this->fail( 'se esperaba un error' );
+        } catch ( SyncException $e ) {
+            $this->assertStringContainsString( 'la API de Google Sheets no está habilitada', $e->getMessage() );
+            $this->assertStringNotContainsString( 'lectora@proyecto-inventado.iam.gserviceaccount.com', $e->getMessage(), 'compartir la hoja no lo arreglaría' );
+            $this->assertStringNotContainsString( 'detalle interno', $e->getMessage() );
+        }
+    }
+
+    /**
      * Sin configurar no se hace ninguna petición.
      */
     public function test_without_configuration_nothing_is_requested() {

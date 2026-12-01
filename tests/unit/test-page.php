@@ -193,7 +193,7 @@ class Test_Page extends WP_UnitTestCase {
         $this->assertSame( $expected, $model['totals']['L1P1'] );
 
         $html = $this->html( $user );
-        $this->assertStringContainsString( '<th scope="col" class="dot-qty" title="Kit de iniciación">Robi Mini</th>', $html );
+        $this->assertMatchesRegularExpression( '~<th scope="col" class="dot-qty" title="Kit de iniciación"><a href="[^"]+">Robi Mini</a></th>~', $html );
         $this->assertStringContainsString( '<tfoot>', $html );
         $this->assertSame( count( $codes ), substr_count( $html, '<option value="CENTRO' ) + substr_count( $html, '<option value="OFICINA' ), 'el autocompletado solo ofrece sus centros' );
         $this->assertStringContainsString( 'id="dot-municipio"', $html, 'su CEP tiene más de un municipio' );
@@ -230,6 +230,111 @@ class Test_Page extends WP_UnitTestCase {
 
         $cep = Page::model( $user, array( 'cep' => '90700003' ), self::BASE );
         $this->assertSame( array( 'MUNICIPIO E', 'MUNICIPIO F' ), array_keys( $cep['municipalities'] ) );
+    }
+
+    /**
+     * La tabla se ordena por cualquier columna, y volver a pulsarla invierte el orden.
+     */
+    public function test_the_table_sorts_by_any_column() {
+        $user = $this->person( 'dot_programme_manager' );
+
+        $default = Page::model( $user, array(), self::BASE );
+        $this->assertSame(
+            array(
+                'by'  => 'nombre',
+                'dir' => 'asc',
+            ),
+            $default['sort']
+        );
+        $this->assertSame( 'CENTRO ALFA', reset( $default['rows'] )['name'] );
+
+        $z_to_a = Page::model(
+            $user,
+            array(
+                'orden' => 'nombre',
+                'dir'   => 'desc',
+            ),
+            self::BASE
+        );
+        $this->assertSame( 'UNIDAD SIN ÁMBITO', reset( $z_to_a['rows'] )['name'] );
+
+        $quantity = static function ( $row ) {
+            return $row['quantities']['L5P1'] ?? -1;
+        };
+        $most     = array_map( $quantity, array_values( Page::model( $user, array( 'orden' => 'L5P1' ), self::BASE )['rows'] ) );
+        $sorted   = $most;
+        rsort( $sorted );
+        $this->assertSame( $sorted, $most, 'de más a menos al primer clic' );
+        $this->assertGreaterThan( 0, $most[0] );
+        $this->assertSame( -1, end( $most ), 'el centro sin dato, detrás de los ceros' );
+
+        $least = array_map(
+            $quantity,
+            array_values(
+                Page::model(
+                    $user,
+                    array(
+                        'orden' => 'L5P1',
+                        'dir'   => 'asc',
+                    ),
+                    self::BASE
+                )['rows']
+            )
+        );
+        $this->assertSame( array_reverse( $sorted ), $least );
+
+        $bogus = Page::model(
+            $user,
+            array(
+                'orden' => 'NOPE',
+                'dir'   => array( 'x' ),
+            ),
+            self::BASE
+        );
+        $this->assertSame( $default['sort'], $bogus['sort'], 'una columna que no existe no ordena' );
+
+        $html = $this->html(
+            $user,
+            array(
+                'orden'     => 'L5P1',
+                'municipio' => 'MUNICIPIO B',
+            )
+        );
+        $this->assertMatchesRegularExpression( '~title="Cortadora" aria-sort="descending"><a href="[^"]*municipio=MUNICIPIO%20B[^"]*orden=L5P1&#038;dir=asc[^"]*">Láser Uno</a>~', $html, 'la columna ordenada lo dice y su enlace invierte el orden sin perder el filtro' );
+        $this->assertMatchesRegularExpression( '~<a href="[^"]*orden=L1P1&#038;dir=desc[^"]*">Robi Mini</a>~', $html );
+        $this->assertMatchesRegularExpression( '~<a href="[^"]*orden=nombre&#038;dir=asc[^"]*">Centro</a>~', $html );
+        $this->assertStringContainsString( 'name="orden" value="L5P1"', $html, 'buscar conserva el orden' );
+        $this->assertMatchesRegularExpression( '~class="dot-chip[^>]*href="[^"]*orden=L5P1~', $html, 'elegir material, también' );
+    }
+
+    /**
+     * Una casilla esconde los centros que no reciben nada.
+     */
+    public function test_centres_without_allocation_can_be_hidden() {
+        $user = $this->person( 'dot_programme_manager' );
+
+        $all = Page::model( $user, array(), self::BASE );
+        $this->assertSame( 2, $all['without'], 'el centro con todo a cero y el que no tiene datos' );
+        $this->assertStringContainsString( 'Ocultar centros sin dotación (2)', $this->html( $user ) );
+        $this->assertStringNotContainsString( "checked='checked'", $this->html( $user ) );
+
+        $some = Page::model( $user, array( 'dotados' => '1' ), self::BASE );
+        $this->assertSame( count( $all['rows'] ) - 2, $some['total'] );
+        $this->assertArrayNotHasKey( '90000007', $some['rows'] );
+        $this->assertArrayNotHasKey( '90000011', $some['rows'] );
+        $this->assertSame( $all['totals'], $some['totals'], 'los que se esconden no sumaban nada' );
+
+        $html = $this->html( $user, array( 'dotados' => '1' ) );
+        $this->assertStringContainsString( "name=\"dotados\" value=\"1\" checked='checked'", $html );
+        $this->assertStringNotContainsString( 'CENTRO ETA', $html );
+        $this->assertStringContainsString( 'Quitar filtros', $html );
+
+        foreach ( array( 'si', '0', array( '1' ) ) as $value ) {
+            $this->assertSame( '', Page::model( $user, array( 'dotados' => $value ), self::BASE )['filters']['dotados'], wp_json_encode( $value ) );
+        }
+
+        $mentor = $this->person( 'dot_mentor', '', '90700001' );
+        $this->assertStringNotContainsString( 'id="dot-dotados"', $this->html( $mentor ), 'en su CEP todos reciben algo: la casilla sobra' );
     }
 
     /**

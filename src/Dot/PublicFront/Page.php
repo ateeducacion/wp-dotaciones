@@ -18,7 +18,7 @@ use Dot\Sync\Settings;
  *
  * `model()` lee la petición, pregunta a la guarda y prepara lo que se va a
  * pintar; no escribe ni pinta. `Views` solo pinta. Lo que llega por la URL
- * —centro, CEP, isla, municipio, material, búsqueda— se toma como un **deseo** que se
+ * —centro, CEP, isla, municipio, material, búsqueda, orden— se toma como un **deseo** que se
  * recorta contra el ámbito de quien consulta: pedir un centro ajeno da el
  * mismo aviso que pedir uno que no existe, y nunca sus datos.
  */
@@ -170,6 +170,7 @@ final class Page {
             'isla'      => self::among( $query, 'isla', $islands ),
             'municipio' => '',
             'material'  => self::among( $query, 'material', $lines ),
+            'dotados'   => '1' === self::arg( $query, 'dotados' ) ? '1' : '',
             'q'         => mb_substr( self::arg( $query, 'q' ), 0, 80 ),
         );
 
@@ -185,7 +186,21 @@ final class Page {
         $municipalities       = self::options( $area, 'municipality', 'municipality' );
         $filters['municipio'] = self::among( $query, 'municipio', $municipalities );
 
-        $rows   = self::matching( $area, $filters );
+        $sort = self::sort_order( $query, $lines );
+        $rows = self::matching( $area, $filters, $sort );
+
+        // Cuántos no reciben nada, para ofrecer esconderlos solo cuando los hay.
+        $with    = array_filter(
+            $rows,
+            static function ( $row ) {
+                return $row['lines'] > 0;
+            }
+        );
+        $without = count( $rows ) - count( $with );
+        if ( '' !== $filters['dotados'] ) {
+            $rows = $with;
+        }
+
         $totals = array_fill_keys( array_keys( $lines ), 0 );
         foreach ( $rows as $row ) {
             foreach ( array_intersect_key( $row['quantities'], $totals ) as $key => $quantity ) {
@@ -202,6 +217,33 @@ final class Page {
             'rows'           => $rows,
             'total'          => count( $rows ),
             'totals'         => $totals,
+            'sort'           => $sort,
+            'without'        => $without,
+        );
+    }
+
+    /**
+     * The column the table is sorted by, and which way.
+     *
+     * Sin pedir nada, por nombre de la A a la Z. Una columna de material
+     * empieza de más a menos, que es lo que se suele buscar.
+     *
+     * @param array<string, mixed>                $query Query arguments.
+     * @param array<string, array<string, mixed>> $lines Lines of the action.
+     * @return array{by:string, dir:string}
+     */
+    private static function sort_order( array $query, array $lines ): array {
+        $by  = self::among( $query, 'orden', $lines );
+        $dir = self::arg( $query, 'dir' );
+        if ( '' === $by ) {
+            return array(
+                'by'  => 'nombre',
+                'dir' => 'desc' === $dir ? 'desc' : 'asc',
+            );
+        }
+        return array(
+            'by'  => $by,
+            'dir' => 'asc' === $dir ? 'asc' : 'desc',
         );
     }
 
@@ -238,13 +280,14 @@ final class Page {
     }
 
     /**
-     * Rows of the centres that match the filters, sorted by name.
+     * Rows of the centres that match the filters, sorted.
      *
      * @param array<string, array<string, mixed>> $centres Centres of the chosen CEP and island.
      * @param array<string, string>               $filters Filters, already restricted to the scope.
+     * @param array{by:string, dir:string}        $sort    Column and direction.
      * @return array<string, array<string, mixed>>
      */
-    private static function matching( array $centres, array $filters ): array {
+    private static function matching( array $centres, array $filters, array $sort ): array {
         $needle = Codes::fold( $filters['q'] );
         $rows   = array();
         foreach ( $centres as $code => $centre ) {
@@ -256,10 +299,17 @@ final class Page {
             }
             $rows[ $code ] = self::row( $centre );
         }
+        $sign = 'desc' === $sort['dir'] ? -1 : 1;
         uasort(
             $rows,
-            static function ( $a, $b ) {
-                return strcmp( Codes::fold( $a['name'] ), Codes::fold( $b['name'] ) );
+            static function ( $a, $b ) use ( $sort, $sign ) {
+                $by_name = strcmp( Codes::fold( $a['name'] ), Codes::fold( $b['name'] ) );
+                if ( 'nombre' === $sort['by'] ) {
+                    return $sign * $by_name;
+                }
+                // Sin dato va detrás del cero; a igual cantidad, por nombre.
+                $diff = (int) ( $a['quantities'][ $sort['by'] ] ?? -1 ) <=> (int) ( $b['quantities'][ $sort['by'] ] ?? -1 );
+                return 0 !== $diff ? $sign * $diff : $by_name;
             }
         );
         return $rows;

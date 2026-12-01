@@ -101,7 +101,8 @@ body.dot main { flex: 1 0 auto; }
 .dot-app .dot-filters { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-bottom: 14px; align-items: flex-end; }
 .dot-app .dot-filters .form-label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--dot-text-2); }
 .dot-app .dot-filter-q { flex: 2 1 18rem; }
-.dot-app .dot-filter-select { flex: 1 1 12rem; }
+.dot-app .dot-filter-select { flex: 1 1 13.5rem; }
+.dot-app .dot-filter-check { padding-bottom: 7px; white-space: nowrap; }
 
 /* Los materiales, para quedarse con los centros que reciben uno */
 .dot-app .dot-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
@@ -156,6 +157,11 @@ body.dot main { flex: 1 0 auto; }
 .dot-app .dot-matrix .dot-row-sum { display: none; font-size: 13px; font-weight: 600; }
 .dot-app .dot-matrix .dot-qty { min-width: 4.5rem; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dot-app .dot-matrix thead .dot-qty { font-size: 12.5px; white-space: normal; vertical-align: bottom; }
+/* Las cabeceras ordenan: son enlaces, y la columna por la que se ordena lleva su flecha. */
+.dot-app .dot-matrix thead a { color: inherit; text-decoration: none; }
+.dot-app .dot-matrix thead a:hover { color: var(--dot-brand); text-decoration: underline; }
+.dot-app .dot-matrix th[aria-sort="ascending"] a::after { content: " ▲"; font-size: 9px; }
+.dot-app .dot-matrix th[aria-sort="descending"] a::after { content: " ▼"; font-size: 9px; }
 .dot-app .dot-matrix .is-zero { color: var(--dot-text-2); font-weight: 400; }
 .dot-app .dot-matrix .is-on { background: #eef3fa; }
 .dot-app .dot-matrix thead .is-on { background: var(--dot-brand-cont); color: var(--dot-brand-dark); }

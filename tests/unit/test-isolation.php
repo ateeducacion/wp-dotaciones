@@ -94,6 +94,8 @@ class Test_Isolation extends WP_UnitTestCase {
                     array( 'isla' => DemoSource::centres()[ $foreign ][0] ),
                     array( 'municipio' => DemoSource::centres()[ $foreign ][1] ),
                     array( 'material' => 'L1P1' ),
+                    array( 'orden' => 'L1P1' ),
+                    array( 'dotados' => '1' ),
                 );
                 foreach ( $queries as $query ) {
                     $this->assert_only( $this->everything( $user, $query ), array( $own ), 'La dirección de ' . $own . ' con ' . wp_json_encode( $query ) );
