@@ -113,7 +113,7 @@ final class Views {
             $html .= '</tr></tfoot>';
         }
         $html .= '</table></div></div>';
-        return $html . '<p class="dot-note dot-matrix-note">Cada cifra son las unidades asignadas al centro; «0» significa que ese material no se le asigna. Pulse un centro para ver su ficha, con el estado y el criterio de reparto de cada material.</p>';
+        return $html . '<p class="dot-note dot-matrix-note">Cada cifra son las unidades asignadas al centro; «0» significa que ese material no se le asigna. Pulse un centro para ver su ficha, con el estado de cada material.</p>';
     }
 
     /**
@@ -351,9 +351,6 @@ final class Views {
         if ( $name !== $item['title'] ) {
             $html .= '<p class="dot-item-desc">' . esc_html( (string) $item['title'] ) . '</p>';
         }
-        if ( '' !== $item['criteria'] ) {
-            $html .= '<details class="dot-criteria"><summary>Criterio de reparto</summary><p>' . esc_html( (string) $item['criteria'] ) . '</p></details>';
-        }
         return $html . '</li>';
     }
 
@@ -371,7 +368,7 @@ final class Views {
         $html  = '<details class="dot-card dot-rest"><summary class="dot-card-title">' . esc_html( 1 === $count ? '1 material de la actuación no se asigna a este centro' : $count . ' materiales de la actuación no se asignan a este centro' ) . '</summary><ul>';
         foreach ( $rest as $item ) {
             $name  = self::line_name( (array) $item );
-            $more  = array_filter( array( $name !== $item['title'] ? (string) $item['title'] : '', null === $item['quantity'] ? 'Sin dato en la hoja' : (string) $item['criteria'] ), 'strlen' );
+            $more  = array_filter( array( $name !== $item['title'] ? (string) $item['title'] : '', null === $item['quantity'] ? 'Sin dato en la hoja' : '' ), 'strlen' );
             $html .= '<li><strong>' . esc_html( $name ) . '</strong>' . ( $more ? ' <span>· ' . esc_html( implode( ' — ', $more ) ) . '</span>' : '' ) . '</li>';
         }
         return $html . '</ul></details>';

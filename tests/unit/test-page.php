@@ -113,7 +113,8 @@ class Test_Page extends WP_UnitTestCase {
         $this->assertStringContainsString( 'Su centro recibe <strong>' . $assigned . ' materiales</strong>', $html );
         $this->assertStringContainsString( '<h3 class="dot-item-name">Robi Mini</h3>', $html, 'el modelo, que es por lo que se conoce el material' );
         $this->assertStringContainsString( '<p class="dot-item-desc">Kit de iniciación</p>', $html );
-        $this->assertStringContainsString( 'Criterio de reparto', $html );
+        $this->assertStringNotContainsString( 'Criterio de reparto', $html, 'el criterio de reparto no se enseña' );
+        $this->assertStringNotContainsString( 'Criterio de reparto inventado', $html );
         $this->assertStringContainsString( 'no se asignan a este centro', $html );
         $this->assertStringNotContainsString( 'Datos del centro', $html );
         $this->assertStringNotContainsString( 'Lote', $html );

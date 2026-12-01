@@ -139,9 +139,6 @@ body.dot main { flex: 1 0 auto; }
 .dot-app .dot-rest > summary { display: list-item; }
 .dot-app .dot-rest ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
 .dot-app .dot-rest span { color: var(--dot-text-2); }
-.dot-app .dot-criteria { margin-top: 10px; font-weight: 400; font-size: 13px; }
-.dot-app .dot-criteria summary { color: var(--dot-brand); cursor: pointer; }
-.dot-app .dot-criteria p { margin: 6px 0 0; color: var(--dot-text-2); max-width: 46rem; }
 
 /* Tablas */
 .dot-app .dot-table { background: #fff; font-size: 14px; }

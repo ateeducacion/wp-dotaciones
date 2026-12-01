@@ -58,8 +58,8 @@ identificar el centro o el CEP de una persona, no ve ninguno.
   unidades de materiales distintos.
 - **R6.** La lista sale entera, sin paginar.
 - **R7.** Ficha del centro: código, municipio, isla y CEP de referencia bajo el
-  nombre; una tarjeta por material que recibe, con la cantidad, el modelo, el
-  estado y el criterio de reparto desplegable; y, aparte, los materiales de la
+  nombre; una tarjeta por material que recibe, con la cantidad, el modelo y el
+  estado (el criterio de reparto no se enseña); y, aparte, los materiales de la
   actuación que no se le asignan.
 - **R8.** «0» (no se le asigna) y sin dato (la hoja no lo indica) se
   distinguen; lo segundo solo se dice cuando ocurre.

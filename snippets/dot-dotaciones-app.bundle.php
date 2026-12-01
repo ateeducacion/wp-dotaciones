@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Dot
- * @version 0.0.3
+ * @version 0.0.4
  */
 
 // phpcs:disable
@@ -3241,7 +3241,7 @@ final class Views {
             $html .= '</tr></tfoot>';
         }
         $html .= '</table></div></div>';
-        return $html . '<p class="dot-note dot-matrix-note">Cada cifra son las unidades asignadas al centro; «0» significa que ese material no se le asigna. Pulse un centro para ver su ficha, con el estado y el criterio de reparto de cada material.</p>';
+        return $html . '<p class="dot-note dot-matrix-note">Cada cifra son las unidades asignadas al centro; «0» significa que ese material no se le asigna. Pulse un centro para ver su ficha, con el estado de cada material.</p>';
     }
 
 
@@ -3479,9 +3479,6 @@ final class Views {
         if ( $name !== $item['title'] ) {
             $html .= '<p class="dot-item-desc">' . esc_html( (string) $item['title'] ) . '</p>';
         }
-        if ( '' !== $item['criteria'] ) {
-            $html .= '<details class="dot-criteria"><summary>Criterio de reparto</summary><p>' . esc_html( (string) $item['criteria'] ) . '</p></details>';
-        }
         return $html . '</li>';
     }
 
@@ -3499,7 +3496,7 @@ final class Views {
         $html  = '<details class="dot-card dot-rest"><summary class="dot-card-title">' . esc_html( 1 === $count ? '1 material de la actuación no se asigna a este centro' : $count . ' materiales de la actuación no se asignan a este centro' ) . '</summary><ul>';
         foreach ( $rest as $item ) {
             $name  = self::line_name( (array) $item );
-            $more  = array_filter( array( $name !== $item['title'] ? (string) $item['title'] : '', null === $item['quantity'] ? 'Sin dato en la hoja' : (string) $item['criteria'] ), 'strlen' );
+            $more  = array_filter( array( $name !== $item['title'] ? (string) $item['title'] : '', null === $item['quantity'] ? 'Sin dato en la hoja' : '' ), 'strlen' );
             $html .= '<li><strong>' . esc_html( $name ) . '</strong>' . ( $more ? ' <span>· ' . esc_html( implode( ' — ', $more ) ) . '</span>' : '' ) . '</li>';
         }
         return $html . '</ul></details>';
@@ -4872,6 +4869,7 @@ final class AdminPage {
             }
             $html .= Views::notice( $discarded ? 'warning' : 'success', $text );
         }
+        $html .= '<p><strong>Las dos listas son opcionales.</strong> Solo verán las dotaciones las mentorías y las asesorías de CEP que se añadan a su lista (o a quienes se dé el perfil a mano en Usuarios); si una lista se deja vacía, nadie tiene ese perfil.</p>';
         $html .= '<p>Una línea por persona: el usuario con el que inicia sesión y, si hace falta, el código de su CEP de referencia, separados por punto y coma (<code>usuario;90700001</code>). Quien esté en una lista recibe ese perfil la próxima vez que entre, aunque todavía no tenga cuenta en este sitio; quien salga de ella lo pierde. Sin código vale el CEP de su cuenta. Los perfiles dados a mano en Usuarios no se tocan.</p>';
         $html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
         $html .= '<input type="hidden" name="action" value="' . esc_attr( self::ROSTER_NONCE ) . '">' . wp_nonce_field( self::ROSTER_NONCE, '_wpnonce', false, false );
@@ -5220,9 +5218,6 @@ body.dot main { flex: 1 0 auto; }
 .dot-app .dot-rest > summary { display: list-item; }
 .dot-app .dot-rest ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
 .dot-app .dot-rest span { color: var(--dot-text-2); }
-.dot-app .dot-criteria { margin-top: 10px; font-weight: 400; font-size: 13px; }
-.dot-app .dot-criteria summary { color: var(--dot-brand); cursor: pointer; }
-.dot-app .dot-criteria p { margin: 6px 0 0; color: var(--dot-text-2); max-width: 46rem; }
 
 /* Tablas */
 .dot-app .dot-table { background: #fff; font-size: 14px; }
