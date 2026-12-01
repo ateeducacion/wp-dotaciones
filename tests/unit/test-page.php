@@ -165,8 +165,8 @@ class Test_Page extends WP_UnitTestCase {
 
         $html = $this->html( $user );
         $this->assertStringContainsString( 'Buscar un centro', $html );
-        $this->assertStringNotContainsString( 'id="dot-cep"', $html, 'un solo CEP: sin filtro de CEP' );
-        $this->assertStringNotContainsString( 'id="dot-isla"', $html, 'una sola isla: sin filtro de isla' );
+        $this->assertStringNotContainsString( 'Todos los CEP', $html, 'un solo CEP: nada que elegir' );
+        $this->assertStringNotContainsString( 'Todas las islas', $html, 'una sola isla: nada que elegir' );
         foreach ( $this->foreign_names( $codes ) as $name ) {
             $this->assertStringNotContainsString( $name, $html );
         }
@@ -230,6 +230,83 @@ class Test_Page extends WP_UnitTestCase {
 
         $cep = Page::model( $user, array( 'cep' => '90700003' ), self::BASE );
         $this->assertSame( array( 'MUNICIPIO E', 'MUNICIPIO F' ), array_keys( $cep['municipalities'] ) );
+    }
+
+    /**
+     * Los filtros van encadenados: la isla acota los CEP, y el CEP los municipios.
+     */
+    public function test_the_filters_are_chained() {
+        $user = $this->person( 'dot_programme_manager' );
+        $keys = static function ( array $options ) {
+            return array_map( 'strval', array_keys( $options ) );
+        };
+
+        $island = Page::model( $user, array( 'isla' => 'ISLA DOS' ), self::BASE );
+        $this->assertSame( array( '90700003' ), $keys( $island['ceps'] ), 'solo los CEP de esa isla' );
+        $this->assertSame( array( 'MUNICIPIO E', 'MUNICIPIO F' ), $keys( $island['municipalities'] ) );
+
+        $other = Page::model(
+            $user,
+            array(
+                'isla' => 'ISLA UNO',
+                'cep'  => '90700003',
+            ),
+            self::BASE
+        );
+        $this->assertSame( '', $other['filters']['cep'], 'un CEP de otra isla se ignora' );
+        $this->assertSame( 8, $other['total'] );
+
+        $town = Page::model(
+            $user,
+            array(
+                'isla'      => 'ISLA UNO',
+                'cep'       => '90700002',
+                'municipio' => 'MUNICIPIO A',
+            ),
+            self::BASE
+        );
+        $this->assertSame( '', $town['filters']['municipio'], 'un municipio de otro CEP se ignora' );
+        $this->assertEqualsCanonicalizing( $this->demo_codes_of( '90700002' ), $keys( $town['rows'] ) );
+
+        $html  = $this->html( $user );
+        $order = array_map(
+            static function ( $id ) use ( $html ) {
+                return strpos( $html, 'id="' . $id . '"' );
+            },
+            array( 'dot-isla', 'dot-cep', 'dot-municipio', 'dot-q' )
+        );
+        $this->assertNotContains( false, $order );
+        $sorted = $order;
+        sort( $sorted );
+        $this->assertSame( $sorted, $order, 'isla, CEP, municipio y, al final, el texto' );
+    }
+
+    /**
+     * Lo que no se puede elegir sale ya elegido: la isla y el CEP de una mentoría o una asesoría.
+     */
+    public function test_a_single_choice_comes_already_selected() {
+        foreach ( array(
+            'dot_mentor'      => array( '90700001', 'CEP EJEMPLO NORTE' ),
+            'dot_cep_adviser' => array( '90700002', 'CEP EJEMPLO SUR' ),
+        ) as $role => $cep ) {
+            $user  = $this->person( $role, '', $cep[0] );
+            $model = Page::model( $user, array( 'cep' => $cep[0] ), self::BASE );
+            $this->assertSame( array( 'isla', 'cep' ), $model['fixed'], $role );
+            $this->assertSame( '', $model['filters']['cep'], 'pedir el propio CEP no añade un filtro' );
+
+            $html = $this->html( $user );
+            $this->assertMatchesRegularExpression( '~<select[^>]* id="dot-isla"[^>]* disabled[^>]*><option[^>]*>ISLA UNO</option></select>~', $html, $role );
+            $this->assertMatchesRegularExpression( '~<select[^>]* id="dot-cep"[^>]* disabled[^>]*><option[^>]*>[^<]*' . $cep[1] . '</option></select>~', $html, $role );
+            $this->assertMatchesRegularExpression( '~<select[^>]* id="dot-municipio" name="municipio"><option value="">Todos los municipios</option>~', $html, 'el municipio sí se elige' );
+            $this->assertStringNotContainsString( 'Quitar filtros', $html );
+            $this->assertStringNotContainsString( 'value="' . $cep[0] . '"', $html, 'lo que sale ya elegido va sin su código' );
+        }
+
+        // En la ISLA DOS hay un centro sin CEP: elegir el único CEP sí cambia la lista.
+        $manager = $this->person( 'dot_programme_manager' );
+        $model   = Page::model( $manager, array( 'isla' => 'ISLA DOS' ), self::BASE );
+        $this->assertSame( array(), $model['fixed'] );
+        $this->assertStringContainsString( 'Todos los CEP', $this->html( $manager, array( 'isla' => 'ISLA DOS' ) ) );
     }
 
     /**

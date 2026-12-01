@@ -13,6 +13,7 @@ afterEach( () => {
     if ( window.dotApp ) {
         document.removeEventListener( 'input', window.dotApp.onInput );
         document.removeEventListener( 'submit', window.dotApp.onSubmit );
+        document.removeEventListener( 'change', window.dotApp.onChange );
     }
     vi.restoreAllMocks();
 } );
@@ -79,6 +80,49 @@ describe( 'filtrar la lista mientras se escribe', () => {
         expect( window.dotApp.filterRows( document.getElementById( 'q' ) ) ).toBe( 0 );
         document.getElementById( 'otro' ).dispatchEvent( new Event( 'input', { bubbles: true } ) );
         expect( window.dotApp.fold( null ) ).toBe( '' );
+    } );
+} );
+
+describe( 'filtros encadenados', () => {
+    const FILTERS = `
+<form class="dot-filters" id="f">
+  <select name="isla"><option value=""></option><option value="A" selected>A</option><option value="B">B</option></select>
+  <select name="cep"><option value=""></option><option value="1" selected>1</option></select>
+  <select name="municipio" disabled><option value="M" selected>M</option></select>
+  <input name="q" value="alfa">
+</form>
+<form id="otro"><select name="x"><option value="1">1</option></select></form>`;
+
+    function pick( form, name, value ) {
+        const select = document.querySelector( '#' + form + ' [name="' + name + '"]' );
+        select.form.requestSubmit = vi.fn();
+        select.value = value;
+        select.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+        return select.form;
+    }
+
+    it( 'al cambiar uno, los siguientes vuelven a empezar y se envía', async () => {
+        page( FILTERS );
+        await load();
+        const form = pick( 'f', 'isla', 'B' );
+        expect( form.elements.cep.value ).toBe( '' );
+        expect( form.elements.municipio.value ).toBe( 'M' );
+        expect( form.elements.q.value ).toBe( 'alfa' );
+        expect( form.requestSubmit ).toHaveBeenCalledTimes( 1 );
+    } );
+
+    it( 'no toca los anteriores', async () => {
+        page( FILTERS );
+        await load();
+        const form = pick( 'f', 'cep', '' );
+        expect( form.elements.isla.value ).toBe( 'A' );
+        expect( form.requestSubmit ).toHaveBeenCalledTimes( 1 );
+    } );
+
+    it( 'deja en paz los desplegables de otros formularios', async () => {
+        page( FILTERS );
+        await load();
+        expect( pick( 'otro', 'x', '1' ).requestSubmit ).not.toHaveBeenCalled();
     } );
 } );
 

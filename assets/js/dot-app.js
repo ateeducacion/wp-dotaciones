@@ -4,6 +4,8 @@
  * - Filtra en vivo la lista de centros mientras se escribe. La lista que hay
  *   en la página ya es solo la del ámbito de quien consulta: el servidor no
  *   manda nada más, así que filtrar aquí no enseña nada nuevo.
+ * - Los filtros van encadenados: al cambiar un desplegable, los que dependen
+ *   de él vuelven a empezar y se busca, sin tener que pulsar el botón.
  * - Al sincronizar, desactiva el botón y avisa de que se está trabajando,
  *   para que nadie lo pulse dos veces.
  * - Pide confirmación antes de las acciones marcadas con data-dot-confirm.
@@ -49,6 +51,21 @@
         }
     }
 
+    function onChange( event ) {
+        const select = event.target;
+        if ( ! select || ! select.matches || ! select.matches( 'form.dot-filters select' ) ) {
+            return;
+        }
+        let after = false;
+        select.form.querySelectorAll( 'select' ).forEach( function ( other ) {
+            if ( after && ! other.disabled ) {
+                other.value = '';
+            }
+            after = after || other === select;
+        } );
+        ( select.form.requestSubmit || select.form.submit ).call( select.form );
+    }
+
     function onSubmit( event ) {
         const form = event.target;
         if ( ! form || ! form.matches || ! form.matches( 'form' ) ) {
@@ -77,5 +94,6 @@
 
     document.addEventListener( 'input', onInput );
     document.addEventListener( 'submit', onSubmit );
-    window.dotApp = { fold, filterRows, onInput, onSubmit };
+    document.addEventListener( 'change', onChange );
+    window.dotApp = { fold, filterRows, onInput, onSubmit, onChange };
 }() );

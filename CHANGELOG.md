@@ -8,6 +8,13 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.0.3] — 2026-12-01
+
+### Cambiado
+
+- Filtros encadenados y en este orden: isla, CEP de referencia, municipio y, al final, el buscador. La isla deja solo sus CEP, y el CEP sus municipios; al cambiar uno, los siguientes vuelven a empezar y la lista se actualiza sin pulsar «Buscar»
+- Mentorías y asesorías ven su isla y su CEP ya elegidos en los filtros, en vez de no verlos
+
 ## [0.0.2] — 2026-12-01
 
 ### Añadido

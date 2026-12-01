@@ -160,31 +160,30 @@ final class Page {
      * @return array<string, mixed>
      */
     private static function list_model( array $centres, array $query, array $lines ): array {
-        $ceps    = self::options( $centres, 'cep', 'cep_name' );
-        $islands = self::options( $centres, 'island', 'island' );
-        ksort( $islands );
-
-        // Un filtro que no está entre las opciones del ámbito se ignora.
-        $filters = array(
-            'cep'       => self::among( $query, 'cep', $ceps ),
-            'isla'      => self::among( $query, 'isla', $islands ),
-            'municipio' => '',
-            'material'  => self::among( $query, 'material', $lines ),
-            'dotados'   => '1' === self::arg( $query, 'dotados' ) ? '1' : '',
-            'q'         => mb_substr( self::arg( $query, 'q' ), 0, 80 ),
+        // Encadenados: la isla acota los CEP y el CEP, los municipios. Lo que
+        // no está entre las opciones que deja el paso anterior se ignora.
+        $chain   = array(
+            'isla'      => array( 'island', 'island' ),
+            'cep'       => array( 'cep', 'cep_name' ),
+            'municipio' => array( 'municipality', 'municipality' ),
         );
-
-        // Los municipios que se ofrecen son los del CEP y la isla elegidos.
-        $area = array_filter(
-            $centres,
-            static function ( $centre ) use ( $filters ) {
-                return ( '' === $filters['cep'] || $centre['cep'] === $filters['cep'] )
-                    && ( '' === $filters['isla'] || $centre['island'] === $filters['isla'] );
+        $filters = array();
+        $options = array();
+        $fixed   = array();
+        $area    = $centres;
+        foreach ( $chain as $name => $field ) {
+            $options[ $name ] = self::options( $area, $field[0], $field[1] );
+            $filters[ $name ] = self::among( $query, $name, $options[ $name ] );
+            // Una sola opción que ya cumplen todos no es un filtro: sale elegida.
+            if ( 1 === count( $options[ $name ] ) && count( self::having( $area, $field[0], (string) key( $options[ $name ] ) ) ) === count( $area ) ) {
+                $fixed[]          = $name;
+                $filters[ $name ] = '';
             }
-        );
-
-        $municipalities       = self::options( $area, 'municipality', 'municipality' );
-        $filters['municipio'] = self::among( $query, 'municipio', $municipalities );
+            $area = self::having( $area, $field[0], $filters[ $name ] );
+        }
+        $filters['material'] = self::among( $query, 'material', $lines );
+        $filters['dotados']  = '1' === self::arg( $query, 'dotados' ) ? '1' : '';
+        $filters['q']        = mb_substr( self::arg( $query, 'q' ), 0, 80 );
 
         $sort = self::sort_order( $query, $lines );
         $rows = self::matching( $area, $filters, $sort );
@@ -211,9 +210,10 @@ final class Page {
         return array(
             'state'          => 'list',
             'filters'        => $filters,
-            'ceps'           => $ceps,
-            'islands'        => $islands,
-            'municipalities' => $municipalities,
+            'islands'        => $options['isla'],
+            'ceps'           => $options['cep'],
+            'municipalities' => $options['municipio'],
+            'fixed'          => $fixed,
             'rows'           => $rows,
             'total'          => count( $rows ),
             'totals'         => $totals,
@@ -280,9 +280,29 @@ final class Page {
     }
 
     /**
+     * The centres with a value in a field; all of them when no value is asked.
+     *
+     * @param array<string, array<string, mixed>> $centres Centres.
+     * @param string                              $field   Field.
+     * @param string                              $value   Value, or ''.
+     * @return array<string, array<string, mixed>>
+     */
+    private static function having( array $centres, string $field, string $value ): array {
+        if ( '' === $value ) {
+            return $centres;
+        }
+        return array_filter(
+            $centres,
+            static function ( $centre ) use ( $field, $value ) {
+                return (string) $centre[ $field ] === $value;
+            }
+        );
+    }
+
+    /**
      * Rows of the centres that match the filters, sorted.
      *
-     * @param array<string, array<string, mixed>> $centres Centres of the chosen CEP and island.
+     * @param array<string, array<string, mixed>> $centres Centres of the chosen island, CEP and municipality.
      * @param array<string, string>               $filters Filters, already restricted to the scope.
      * @param array{by:string, dir:string}        $sort    Column and direction.
      * @return array<string, array<string, mixed>>
@@ -292,8 +312,7 @@ final class Page {
         $rows   = array();
         foreach ( $centres as $code => $centre ) {
             $haystack = Codes::fold( $code . ' ' . $centre['name'] . ' ' . $centre['municipality'] );
-            if ( ( '' !== $filters['municipio'] && $centre['municipality'] !== $filters['municipio'] )
-                || ( '' !== $filters['material'] && (int) ( $centre['quantities'][ $filters['material'] ] ?? 0 ) <= 0 )
+            if ( ( '' !== $filters['material'] && (int) ( $centre['quantities'][ $filters['material'] ] ?? 0 ) <= 0 )
                 || ( '' !== $needle && false === strpos( $haystack, $needle ) ) ) {
                 continue;
             }

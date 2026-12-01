@@ -3,7 +3,8 @@
 ## Consultar
 
 Entre en la página de **Consulta de dotaciones**. Verá todos los centros, con
-un buscador (nombre, código o municipio) y filtros por CEP e isla. Pulse el
+filtros encadenados —la isla acota los CEP, y el CEP los municipios— y un
+buscador (nombre, código o municipio) sobre lo que quede. Pulse el
 nombre de un centro para ver su ficha: el material de la actuación, el modelo,
 el lote, el estado y la cantidad. «0» quiere decir que no se le asigna; «Sin
 dato», que la hoja no lo indica.

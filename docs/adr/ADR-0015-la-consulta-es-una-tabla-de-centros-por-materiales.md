@@ -118,3 +118,25 @@ Opción 2.
   funciona sin JavaScript y el total y el autocompletado siguen cuadrando.
 - **Centros sin dotación**: una casilla del formulario (`dotados`) los esconde.
   Solo se ofrece cuando en el ámbito hay alguno, y dice cuántos son.
+
+## Adenda (2026-12-01): filtros encadenados
+
+Pedido por quien mantiene el aplicativo al verlo con los datos reales.
+
+- **Orden y encadenado**: isla, CEP, municipio y, al final, el texto. Cada uno
+  acota al siguiente: la isla deja los CEP que tienen centros en ella, y la
+  isla y el CEP dejan sus municipios (`Page::list_model()`). Un valor que no
+  está entre las opciones que deja el paso anterior se ignora, igual que uno
+  de fuera del ámbito (`test_the_filters_are_chained`).
+- **Lo que no se puede elegir sale ya elegido**: un desplegable con una sola
+  opción que cumplen todos los centros —la isla y el CEP de una mentoría o una
+  asesoría— se pinta desactivado con ese valor, en vez de esconderse como
+  hasta ahora. No es un filtro: no va en la dirección ni cuenta para «Quitar
+  filtros» (`test_a_single_choice_comes_already_selected`). Va solo con su
+  nombre, sin el código: el del CEP es también el de un centro, y una
+  dirección no ve códigos ajenos (`test-isolation.php`). Si la única opción
+  no la cumplen todos —una isla con un solo CEP y algún centro sin CEP—, sigue
+  siendo una elección.
+- **Con guion**, cambiar un desplegable vacía los que dependen de él y busca
+  sin pulsar el botón (`assets/js/dot-app.js`). Sin guion se busca con el
+  botón y el servidor descarta lo que ya no encaja.

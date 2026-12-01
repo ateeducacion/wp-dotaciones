@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Dot
- * @version 0.0.2
+ * @version 0.0.3
  */
 
 // phpcs:disable
@@ -3363,6 +3363,17 @@ final class Views {
         foreach ( array_filter( array_merge( array( 'material' => (string) $filters['material'] ), self::sort_args( $m ) ), 'strlen' ) as $name => $value ) {
             $html .= '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">';
         }
+
+
+        foreach ( array(
+            'isla'      => array( 'islands', 'Isla', 'Todas las islas' ),
+            'cep'       => array( 'ceps', 'CEP de referencia', 'Todos los CEP' ),
+            'municipio' => array( 'municipalities', 'Municipio', 'Todos los municipios' ),
+        ) as $name => $select ) {
+            if ( $m[ $select[0] ] ) {
+                $html .= self::select( 'dot-' . $name, $name, $select[1], in_array( $name, (array) $m['fixed'], true ) ? '' : $select[2], (array) $m[ $select[0] ], (string) $filters[ $name ] );
+            }
+        }
         $html .= '<div class="dot-filter-q"><label class="form-label" for="dot-q">Buscar un centro</label>';
         $html .= '<input class="form-control" type="search" id="dot-q" name="q" maxlength="80" list="dot-centres-list" placeholder="Escriba el nombre o el código" value="' . esc_attr( (string) $filters['q'] ) . '" data-dot-live-filter="dot-centres" data-dot-live-status="dot-live" autocomplete="off">';
         $html .= '<datalist id="dot-centres-list">';
@@ -3370,17 +3381,6 @@ final class Views {
             $html .= '<option value="' . esc_attr( $row['name'] ) . '" label="' . esc_attr( $row['code'] . ' · ' . $row['municipality'] ) . '"></option>';
         }
         $html .= '</datalist></div>';
-
-        foreach ( array(
-            'cep'       => array( 'ceps', 'CEP de referencia', 'Todos los CEP' ),
-            'isla'      => array( 'islands', 'Isla', 'Todas las islas' ),
-            'municipio' => array( 'municipalities', 'Municipio', 'Todos los municipios' ),
-        ) as $name => $select ) {
-            $options = (array) $m[ $select[0] ];
-            if ( count( $options ) > 1 ) {
-                $html .= self::select( 'dot-' . $name, $name, $select[1], $select[2], $options, (string) $filters[ $name ] );
-            }
-        }
         if ( $m['without'] > 0 || '' !== $filters['dotados'] ) {
             $html .= '<div class="dot-filter-check form-check"><input class="form-check-input" type="checkbox" id="dot-dotados" name="dotados" value="1"' . checked( '1', (string) $filters['dotados'], false ) . '> <label class="form-check-label" for="dot-dotados">Ocultar centros sin dotación (' . (int) $m['without'] . ')</label></div>';
         }
@@ -3594,8 +3594,12 @@ final class Views {
 
 
     private static function select( string $id, string $name, string $label, string $any, array $options, string $current ): string {
-        $html  = '<div class="dot-filter-select"><label class="form-label" for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label><select class="form-select" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '">';
-        $html .= '<option value="">' . esc_html( $any ) . '</option>';
+        $html = '<div class="dot-filter-select"><label class="form-label" for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label><select class="form-select" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '"';
+        if ( '' === $any ) {
+
+            return $html . ' disabled><option>' . esc_html( (string) reset( $options ) ) . '</option></select></div>';
+        }
+        $html .= '><option value="">' . esc_html( $any ) . '</option>';
         foreach ( $options as $value => $text ) {
             $html .= '<option value="' . esc_attr( (string) $value ) . '"' . selected( $current, (string) $value, false ) . '>' . esc_html( $text ) . '</option>';
         }
@@ -4051,31 +4055,30 @@ final class Page {
 
 
     private static function list_model( array $centres, array $query, array $lines ): array {
-        $ceps    = self::options( $centres, 'cep', 'cep_name' );
-        $islands = self::options( $centres, 'island', 'island' );
-        ksort( $islands );
 
 
-        $filters = array(
-            'cep'       => self::among( $query, 'cep', $ceps ),
-            'isla'      => self::among( $query, 'isla', $islands ),
-            'municipio' => '',
-            'material'  => self::among( $query, 'material', $lines ),
-            'dotados'   => '1' === self::arg( $query, 'dotados' ) ? '1' : '',
-            'q'         => mb_substr( self::arg( $query, 'q' ), 0, 80 ),
+        $chain   = array(
+            'isla'      => array( 'island', 'island' ),
+            'cep'       => array( 'cep', 'cep_name' ),
+            'municipio' => array( 'municipality', 'municipality' ),
         );
+        $filters = array();
+        $options = array();
+        $fixed   = array();
+        $area    = $centres;
+        foreach ( $chain as $name => $field ) {
+            $options[ $name ] = self::options( $area, $field[0], $field[1] );
+            $filters[ $name ] = self::among( $query, $name, $options[ $name ] );
 
-
-        $area = array_filter(
-            $centres,
-            static function ( $centre ) use ( $filters ) {
-                return ( '' === $filters['cep'] || $centre['cep'] === $filters['cep'] )
-                    && ( '' === $filters['isla'] || $centre['island'] === $filters['isla'] );
+            if ( 1 === count( $options[ $name ] ) && count( self::having( $area, $field[0], (string) key( $options[ $name ] ) ) ) === count( $area ) ) {
+                $fixed[]          = $name;
+                $filters[ $name ] = '';
             }
-        );
-
-        $municipalities       = self::options( $area, 'municipality', 'municipality' );
-        $filters['municipio'] = self::among( $query, 'municipio', $municipalities );
+            $area = self::having( $area, $field[0], $filters[ $name ] );
+        }
+        $filters['material'] = self::among( $query, 'material', $lines );
+        $filters['dotados']  = '1' === self::arg( $query, 'dotados' ) ? '1' : '';
+        $filters['q']        = mb_substr( self::arg( $query, 'q' ), 0, 80 );
 
         $sort = self::sort_order( $query, $lines );
         $rows = self::matching( $area, $filters, $sort );
@@ -4102,9 +4105,10 @@ final class Page {
         return array(
             'state'          => 'list',
             'filters'        => $filters,
-            'ceps'           => $ceps,
-            'islands'        => $islands,
-            'municipalities' => $municipalities,
+            'islands'        => $options['isla'],
+            'ceps'           => $options['cep'],
+            'municipalities' => $options['municipio'],
+            'fixed'          => $fixed,
             'rows'           => $rows,
             'total'          => count( $rows ),
             'totals'         => $totals,
@@ -4178,13 +4182,32 @@ final class Page {
 
 
 
+    private static function having( array $centres, string $field, string $value ): array {
+        if ( '' === $value ) {
+            return $centres;
+        }
+        return array_filter(
+            $centres,
+            static function ( $centre ) use ( $field, $value ) {
+                return (string) $centre[ $field ] === $value;
+            }
+        );
+    }
+
+
+
+
+
+
+
+
+
     private static function matching( array $centres, array $filters, array $sort ): array {
         $needle = Codes::fold( $filters['q'] );
         $rows   = array();
         foreach ( $centres as $code => $centre ) {
             $haystack = Codes::fold( $code . ' ' . $centre['name'] . ' ' . $centre['municipality'] );
-            if ( ( '' !== $filters['municipio'] && $centre['municipality'] !== $filters['municipio'] )
-                || ( '' !== $filters['material'] && (int) ( $centre['quantities'][ $filters['material'] ] ?? 0 ) <= 0 )
+            if ( ( '' !== $filters['material'] && (int) ( $centre['quantities'][ $filters['material'] ] ?? 0 ) <= 0 )
                 || ( '' !== $needle && false === strpos( $haystack, $needle ) ) ) {
                 continue;
             }
@@ -5293,6 +5316,8 @@ body.dot main { flex: 1 0 auto; }
  * - Filtra en vivo la lista de centros mientras se escribe. La lista que hay
  *   en la página ya es solo la del ámbito de quien consulta: el servidor no
  *   manda nada más, así que filtrar aquí no enseña nada nuevo.
+ * - Los filtros van encadenados: al cambiar un desplegable, los que dependen
+ *   de él vuelven a empezar y se busca, sin tener que pulsar el botón.
  * - Al sincronizar, desactiva el botón y avisa de que se está trabajando,
  *   para que nadie lo pulse dos veces.
  * - Pide confirmación antes de las acciones marcadas con data-dot-confirm.
@@ -5338,6 +5363,21 @@ body.dot main { flex: 1 0 auto; }
         }
     }
 
+    function onChange( event ) {
+        const select = event.target;
+        if ( ! select || ! select.matches || ! select.matches( \'form.dot-filters select\' ) ) {
+            return;
+        }
+        let after = false;
+        select.form.querySelectorAll( \'select\' ).forEach( function ( other ) {
+            if ( after && ! other.disabled ) {
+                other.value = \'\';
+            }
+            after = after || other === select;
+        } );
+        ( select.form.requestSubmit || select.form.submit ).call( select.form );
+    }
+
     function onSubmit( event ) {
         const form = event.target;
         if ( ! form || ! form.matches || ! form.matches( \'form\' ) ) {
@@ -5366,7 +5406,8 @@ body.dot main { flex: 1 0 auto; }
 
     document.addEventListener( \'input\', onInput );
     document.addEventListener( \'submit\', onSubmit );
-    window.dotApp = { fold, filterRows, onInput, onSubmit };
+    document.addEventListener( \'change\', onChange );
+    window.dotApp = { fold, filterRows, onInput, onSubmit, onChange };
 }() );
 ',
 ) );

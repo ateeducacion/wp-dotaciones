@@ -219,10 +219,10 @@ final class Views {
     }
 
     /**
-     * The filter form, only with the filters that make sense for this scope.
+     * The filter form: island, CEP, municipality and, last, the text.
      *
      * El buscador autocompleta con los centros de la tabla (`datalist`), que
-     * ya son solo los del ámbito de quien consulta.
+     * ya son solo los del ámbito de quien consulta y los que dejan los filtros.
      *
      * @param array<string, mixed> $m Model.
      * @return string
@@ -235,6 +235,17 @@ final class Views {
         foreach ( array_filter( array_merge( array( 'material' => (string) $filters['material'] ), self::sort_args( $m ) ), 'strlen' ) as $name => $value ) {
             $html .= '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">';
         }
+        // Encadenados y en este orden: isla, CEP, municipio y, al final, el texto. Donde
+        // no hay nada que elegir —una sola opción, que cumplen todos—, sale ya elegida.
+        foreach ( array(
+            'isla'      => array( 'islands', 'Isla', 'Todas las islas' ),
+            'cep'       => array( 'ceps', 'CEP de referencia', 'Todos los CEP' ),
+            'municipio' => array( 'municipalities', 'Municipio', 'Todos los municipios' ),
+        ) as $name => $select ) {
+            if ( $m[ $select[0] ] ) {
+                $html .= self::select( 'dot-' . $name, $name, $select[1], in_array( $name, (array) $m['fixed'], true ) ? '' : $select[2], (array) $m[ $select[0] ], (string) $filters[ $name ] );
+            }
+        }
         $html .= '<div class="dot-filter-q"><label class="form-label" for="dot-q">Buscar un centro</label>';
         $html .= '<input class="form-control" type="search" id="dot-q" name="q" maxlength="80" list="dot-centres-list" placeholder="Escriba el nombre o el código" value="' . esc_attr( (string) $filters['q'] ) . '" data-dot-live-filter="dot-centres" data-dot-live-status="dot-live" autocomplete="off">';
         $html .= '<datalist id="dot-centres-list">';
@@ -242,17 +253,6 @@ final class Views {
             $html .= '<option value="' . esc_attr( $row['name'] ) . '" label="' . esc_attr( $row['code'] . ' · ' . $row['municipality'] ) . '"></option>';
         }
         $html .= '</datalist></div>';
-        // Cada desplegable, solo si en el ámbito hay más de una opción entre las que elegir.
-        foreach ( array(
-            'cep'       => array( 'ceps', 'CEP de referencia', 'Todos los CEP' ),
-            'isla'      => array( 'islands', 'Isla', 'Todas las islas' ),
-            'municipio' => array( 'municipalities', 'Municipio', 'Todos los municipios' ),
-        ) as $name => $select ) {
-            $options = (array) $m[ $select[0] ];
-            if ( count( $options ) > 1 ) {
-                $html .= self::select( 'dot-' . $name, $name, $select[1], $select[2], $options, (string) $filters[ $name ] );
-            }
-        }
         if ( $m['without'] > 0 || '' !== $filters['dotados'] ) {
             $html .= '<div class="dot-filter-check form-check"><input class="form-check-input" type="checkbox" id="dot-dotados" name="dotados" value="1"' . checked( '1', (string) $filters['dotados'], false ) . '> <label class="form-check-label" for="dot-dotados">Ocultar centros sin dotación (' . (int) $m['without'] . ')</label></div>';
         }
@@ -460,14 +460,18 @@ final class Views {
      * @param string                $id      Element ID.
      * @param string                $name    Field name.
      * @param string                $label   Label.
-     * @param string                $any     Label of the empty option.
+     * @param string                $any     Label of the empty option; '' when there is nothing to choose.
      * @param array<string, string> $options Value => label.
      * @param string                $current Current value.
      * @return string
      */
     private static function select( string $id, string $name, string $label, string $any, array $options, string $current ): string {
-        $html  = '<div class="dot-filter-select"><label class="form-label" for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label><select class="form-select" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '">';
-        $html .= '<option value="">' . esc_html( $any ) . '</option>';
+        $html = '<div class="dot-filter-select"><label class="form-label" for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label><select class="form-select" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '"';
+        if ( '' === $any ) {
+            // Lo que sale ya elegido no se envía: va desactivado y sin valor, solo con su nombre.
+            return $html . ' disabled><option>' . esc_html( (string) reset( $options ) ) . '</option></select></div>';
+        }
+        $html .= '><option value="">' . esc_html( $any ) . '</option>';
         foreach ( $options as $value => $text ) {
             $html .= '<option value="' . esc_attr( (string) $value ) . '"' . selected( $current, (string) $value, false ) . '>' . esc_html( $text ) . '</option>';
         }
