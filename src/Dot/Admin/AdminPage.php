@@ -169,22 +169,25 @@ final class AdminPage {
             }
             $html .= Views::notice( $discarded ? 'warning' : 'success', $text );
         }
-        $html .= '<p><strong>Las dos listas son opcionales.</strong> Solo verán las dotaciones las mentorías y las asesorías de CEP que se añadan a su lista (o a quienes se dé el perfil a mano en Usuarios); si una lista se deja vacía, nadie tiene ese perfil.</p>';
-        $html .= '<p>Una línea por persona: el usuario con el que inicia sesión, o el correo de su cuenta, y, si hace falta, el código de su CEP de referencia, separados por punto y coma (<code>usuario;90700001</code>). Lo que va tras <code>#</code> es un comentario y se conserva: sirve para agrupar por CEP o anotar el tipo de mentoría (<code># CEP Norte — programa A</code>). Quien esté en una lista recibe ese perfil la próxima vez que entre, aunque todavía no tenga cuenta en este sitio; quien salga de ella lo pierde. Sin código vale el CEP de su cuenta. Los perfiles dados a mano en Usuarios no se tocan.</p>';
-        $html .= '<p>En <strong>Mentorías con centros asignados</strong> cada línea es una persona seguida de los códigos de sus centros, separados por espacios (<code>usuario;90000001 90000002 90000003</code>): ve solo esos centros, no los de su CEP.</p>';
+        $html .= '<p><strong>Las listas son opcionales.</strong> Solo verán las dotaciones las personas que estén en alguna (o a quienes se dé el perfil a mano en Usuarios). Quien entra en una lista recibe el perfil la próxima vez que inicia sesión, aunque todavía no tenga cuenta en este sitio; quien sale, lo pierde.</p>';
+        $html .= '<p>Una línea por persona, con el usuario con el que inicia sesión o el correo de su cuenta. Lo que va tras <code>#</code> es un comentario y se conserva: sirve para agrupar por CEP o anotar el tipo de mentoría (<code># CEP Norte — programa A</code>).</p>';
         $html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
         $html .= '<input type="hidden" name="action" value="' . esc_attr( self::ROSTER_NONCE ) . '">' . wp_nonce_field( self::ROSTER_NONCE, '_wpnonce', false, false );
         $html .= '<input type="hidden" name="dot_back" value="' . esc_attr( $back ) . '">';
-        $html .= '<table class="form-table" role="presentation"><tbody>';
         foreach ( array(
-            'roster_mentor'  => 'Mentorías (por CEP)',
-            'roster_centres' => 'Mentorías con centros asignados',
-            'roster_adviser' => 'Asesorías de CEP',
-        ) as $field => $label ) {
-            $html .= self::row( 'dot-' . $field, $label, '<textarea class="large-text code form-control font-monospace" rows="8" id="dot-' . esc_attr( $field ) . '" name="' . esc_attr( $field ) . '" autocomplete="off" spellcheck="false">' . esc_textarea( Roster::text( $field ) ) . '</textarea>' );
+            'roster_mentor'  => array( 'Mentorías (por CEP)', 'Ven los centros de su CEP. Cada línea: <code>usuario;código del CEP</code>. Sin código vale el CEP de su cuenta.' ),
+            'roster_centres' => array( 'Mentorías con centros asignados', 'Ven solo sus centros, no los de su CEP. Cada línea: <code>usuario;</code> y los códigos de sus centros separados por espacios (<code>usuario;90000001 90000002 90000003</code>).' ),
+            'roster_adviser' => array( 'Asesorías de CEP', 'Ven los centros de su CEP. Cada línea: <code>usuario;código del CEP</code>. Sin código vale el CEP de su cuenta.' ),
+        ) as $field => $text ) {
+            $id    = 'dot-' . $field;
+            $html .= '<div class="dot-roster-list mb-4" style="margin:1.5em 0">';
+            $html .= '<label class="form-label fw-semibold" style="display:block;font-weight:600;font-size:1.05em" for="' . esc_attr( $id ) . '">' . esc_html( $text[0] ) . '</label>';
+            // La ayuda va escrita en el código, con marcado fijo.
+            $html .= '<p class="form-text description" style="margin:.25em 0 .5em" id="' . esc_attr( $id ) . '-help">' . wp_kses( $text[1], array( 'code' => array() ) ) . '</p>';
+            $html .= '<textarea class="large-text code form-control font-monospace" style="width:100%;box-sizing:border-box" rows="12" wrap="off" id="' . esc_attr( $id ) . '" name="' . esc_attr( $field ) . '" aria-describedby="' . esc_attr( $id ) . '-help" autocomplete="off" spellcheck="false">' . esc_textarea( Roster::text( $field ) ) . '</textarea>';
+            $html .= '</div>';
         }
-        $html .= '</tbody></table>';
-        $ceps  = UserScope::known_ceps();
+        $ceps = UserScope::known_ceps();
         if ( $ceps ) {
             $html .= '<details><summary>Códigos de los CEP de la hoja</summary><ul>';
             foreach ( $ceps as $code => $name ) {
