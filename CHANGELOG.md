@@ -8,6 +8,12 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.0.8] — 2026-12-03
+
+### Cambiado
+
+- La lista «Mentorías con centros asignados» pasa a llamarse «Personas con centros asignados»: quienes están en ella no son solo mentorías (#3)
+
 ## [0.0.7] — 2026-12-03
 
 ### Cambiado
