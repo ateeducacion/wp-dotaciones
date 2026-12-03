@@ -4781,6 +4781,10 @@ final class Screen {
         if ( in_array( 'administrator', (array) $user->roles, true ) || is_super_admin( $user->ID ) ) {
             return 'Administración';
         }
+
+        if ( null !== Roster::assigned_centres( (int) $user->ID ) ) {
+            return 'Centros asignados';
+        }
         $names = wp_roles()->role_names;
         foreach ( array( 'dot_programme_manager', 'dot_cep_adviser', 'dot_mentor', 'dot_school_head' ) as $role ) {
             if ( in_array( $role, (array) $user->roles, true ) ) {
