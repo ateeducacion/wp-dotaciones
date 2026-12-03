@@ -176,7 +176,7 @@ final class AdminPage {
         $html .= '<input type="hidden" name="dot_back" value="' . esc_attr( $back ) . '">';
         foreach ( array(
             'roster_mentor'  => array( 'Mentorías (por CEP)', 'Ven los centros de su CEP. Cada línea: <code>usuario;código del CEP</code>. Sin código vale el CEP de su cuenta.' ),
-            'roster_centres' => array( 'Mentorías con centros asignados', 'Ven solo sus centros, no los de su CEP. Cada línea: <code>usuario;</code> y los códigos de sus centros separados por espacios (<code>usuario;90000001 90000002 90000003</code>).' ),
+            'roster_centres' => array( 'Personas con centros asignados', 'Ven solo sus centros, no los de su CEP. Cada línea: <code>usuario;</code> y los códigos de sus centros separados por espacios (<code>usuario;90000001 90000002 90000003</code>).' ),
             'roster_adviser' => array( 'Asesorías de CEP', 'Ven los centros de su CEP. Cada línea: <code>usuario;código del CEP</code>. Sin código vale el CEP de su cuenta.' ),
         ) as $field => $text ) {
             $id    = 'dot-' . $field;
