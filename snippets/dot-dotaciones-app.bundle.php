@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Dot
- * @version 0.0.5
+ * @version 0.0.6
  */
 
 // phpcs:disable

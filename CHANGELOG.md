@@ -8,6 +8,16 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.0.6] — 2026-12-03
+
+### Añadido
+
+- Pestaña «Mentorías» en la página del aplicativo: quien responde del programa mantiene las listas de mentorías y asesorías sin pasar por la administración, con la capacidad nueva `dot_manage_roster` (ADR-0018, #1)
+
+### Cambiado
+
+- La ayuda de «Mentorías con centros asignados» explica que una línea lleva todos los centros de la persona
+
 ## [0.0.5] — 2026-12-03
 
 ### Añadido
