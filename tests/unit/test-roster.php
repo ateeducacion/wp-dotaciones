@@ -229,20 +229,49 @@ class Test_Roster extends WP_UnitTestCase {
             $this->assertSame( array(), Roster::entries() );
         }
 
+        foreach ( array( 'dot_mentor', 'dot_cep_adviser', 'dot_school_head' ) as $role ) {
+            $other = $this->person( $role, '90700001', '90700001' );
+            wp_set_current_user( $other );
+            try {
+                AdminPage::handle_roster(
+                    array(
+                        '_wpnonce'      => wp_create_nonce( AdminPage::ROSTER_NONCE ),
+                        'roster_mentor' => 'curiosa;90700001',
+                    ),
+                    $other
+                );
+                $this->fail( 'el perfil ' . $role . ' ha guardado la lista' );
+            } catch ( WPDieException $e ) {
+                $this->assertSame( array(), Roster::entries() );
+            }
+            $this->assertArrayNotHasKey( 'mentorias', \Dot\PublicFront\Screen::tabs( $other ) );
+        }
+    }
+
+    /**
+     * Quien responde del programa mantiene las listas desde su pestaña, sin la administración (ADR-0018).
+     */
+    public function test_the_programme_manager_keeps_the_lists_from_their_tab() {
         $manager = $this->person( 'dot_programme_manager' );
         wp_set_current_user( $manager );
-        try {
-            AdminPage::handle_roster(
-                array(
-                    '_wpnonce'      => wp_create_nonce( AdminPage::ROSTER_NONCE ),
-                    'roster_mentor' => 'curiosa;90700001',
-                ),
-                $manager
-            );
-            $this->fail( 'un responsable ha guardado la lista' );
-        } catch ( WPDieException $e ) {
-            $this->assertSame( array(), Roster::entries() );
-        }
+        $base = home_url( '/dotaciones/' );
+
+        $this->assertSame( 'Mentorías', \Dot\PublicFront\Screen::tabs( $manager )['mentorias'] );
+        $screen = \Dot\PublicFront\Screen::screen( $manager, array( 'dot_tab' => 'mentorias' ), $base );
+        $this->assertSame( 'mentorias', $screen['tab'] );
+        $this->assertStringContainsString( 'name="roster_centres"', $screen['body'] );
+        $this->assertStringNotContainsString( 'name="credentials"', $screen['body'], 'la credencial de la hoja sigue siendo de la administración' );
+
+        $back = AdminPage::handle_roster(
+            array(
+                '_wpnonce'       => wp_create_nonce( AdminPage::ROSTER_NONCE ),
+                'roster_centres' => 'mentora1;' . $this->demo_codes_of( '90700001' )[0],
+                'dot_back'       => \Dot\PublicFront\Screen::url( $base, 'mentorias' ),
+            ),
+            $manager
+        );
+        $this->assertStringContainsString( 'dot_tab=mentorias', $back, 'vuelve a su pestaña' );
+        $this->assertCount( 1, Roster::entries() );
     }
 
     /**

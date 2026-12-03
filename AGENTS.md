@@ -56,7 +56,7 @@ src/Dot/
 ├── Sync/Synchronizer.php        Candado, lectura, validación, confirmación y registro
 ├── Source/                      Google Sheets, CSV y la demostración inventada
 ├── Repository/Store.php         La copia local en opciones sin autocarga (ADR-0007)
-├── Access/Capabilities.php      Las cinco capacidades y su reparto (ADR-0009)
+├── Access/Capabilities.php      Las seis capacidades y su reparto (ADR-0009, ADR-0018)
 ├── Access/UserScope.php         El centro y el CEP de una persona (ADR-0010)
 ├── Access/Guard.php             La única guarda: qué centros ve cada cual
 ├── Access/CentreLock.php        Nadie cambia su propio centro ni su CEP (ADR-0014)

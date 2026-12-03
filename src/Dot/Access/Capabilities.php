@@ -8,8 +8,8 @@
 namespace Dot\Access;
 
 /**
- * Cinco capacidades (ADR-0009). Tres dicen **qué ámbito** se puede consultar
- * y dos **qué se puede hacer**:
+ * Seis capacidades (ADR-0009, ADR-0018). Tres dicen **qué ámbito** se puede
+ * consultar y tres **qué se puede hacer**:
  *
  * | Capacidad              | Para quién                         |
  * |------------------------|------------------------------------|
@@ -17,6 +17,7 @@ namespace Dot\Access;
  * | `dot_view_cep_centres` | Mentorías y asesorías: su CEP      |
  * | `dot_view_all`         | Responsables del programa: todo    |
  * | `dot_sync`             | Responsables: sincronizar          |
+ * | `dot_manage_roster`    | Responsables: listas de mentorías  |
  * | `dot_manage_settings`  | Administración: configurar la hoja |
  *
  * El código pregunta por capacidades, nunca por roles. Qué rol tiene cada
@@ -30,6 +31,7 @@ final class Capabilities {
     public const VIEW_CEP = 'dot_view_cep_centres';
     public const VIEW_ALL = 'dot_view_all';
     public const SYNC     = 'dot_sync';
+    public const ROSTER   = 'dot_manage_roster';
     public const MANAGE   = 'dot_manage_settings';
 
     /**
@@ -38,7 +40,7 @@ final class Capabilities {
      * @return string[]
      */
     public static function all(): array {
-        return array( self::VIEW_OWN, self::VIEW_CEP, self::VIEW_ALL, self::SYNC, self::MANAGE );
+        return array( self::VIEW_OWN, self::VIEW_CEP, self::VIEW_ALL, self::SYNC, self::ROSTER, self::MANAGE );
     }
 
     /**
@@ -51,7 +53,7 @@ final class Capabilities {
             'dot_school_head'       => array( self::VIEW_OWN ),
             'dot_mentor'            => array( self::VIEW_CEP ),
             'dot_cep_adviser'       => array( self::VIEW_CEP ),
-            'dot_programme_manager' => array( self::VIEW_ALL, self::SYNC ),
+            'dot_programme_manager' => array( self::VIEW_ALL, self::SYNC, self::ROSTER ),
             'administrator'         => self::all(),
         );
 

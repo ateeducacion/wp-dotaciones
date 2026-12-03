@@ -43,3 +43,4 @@ despliega y vive en `.local/`.
 | [ADR-0015](ADR-0015-la-consulta-es-una-tabla-de-centros-por-materiales.md) | La consulta es una tabla de centros por materiales; la ficha, una tarjeta por material | Propuesta |
 | [ADR-0016](ADR-0016-altas-por-el-directorio-y-por-listas.md) | Las direcciones reciben su perfil del directorio corporativo; mentorías y asesorías, de dos listas | Propuesta |
 | [ADR-0017](ADR-0017-mentorias-con-centros-asignados.md) | Las mentorías con centros asignados ven esos centros, no los de su CEP | Propuesta |
+| [ADR-0018](ADR-0018-los-responsables-mantienen-las-listas-de-altas.md) | Quien responde del programa mantiene las listas de mentorías y asesorías | Propuesta |

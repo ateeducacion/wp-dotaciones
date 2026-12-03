@@ -9,8 +9,8 @@
 | Equipo directivo | `dot_school_head` | `dot_view_own_centre` | Su centro | No | No |
 | Mentoría | `dot_mentor` | `dot_view_cep_centres` | Centros de su CEP o, si está en la lista de centros, solo esos (ADR-0017) | No | No |
 | Asesoría de CEP | `dot_cep_adviser` | `dot_view_cep_centres` | Centros de su CEP | No | No |
-| Responsable del programa | `dot_programme_manager` | `dot_view_all`, `dot_sync` | Todos | Sí | No |
-| Administración | `administrator` | las cinco | Todos | Sí | Sí |
+| Responsable del programa | `dot_programme_manager` | `dot_view_all`, `dot_sync`, `dot_manage_roster` | Todos | Sí | Las listas de mentorías (ADR-0018) |
+| Administración | `administrator` | las seis | Todos | Sí | Sí |
 
 Provisional hasta confirmar los roles del sitio de destino (PLAN-0001, fase 5).
 
@@ -56,7 +56,7 @@ Es el requisito más importante (ADR-0014):
 | Formularios de sincronización | `admin-post.php`, solo con sesión, nonce y `dot_sync` |
 | Ajustes de la fuente | nonce y `dot_manage_settings` |
 | CEP de referencia en el perfil | nonce, `dot_manage_settings` y `edit_user` |
-| Listas de mentorías y asesorías | nonce y `dot_manage_settings` |
+| Listas de mentorías y asesorías (pestaña «Mentorías» y Herramientas → Dotaciones) | nonce y `dot_manage_roster` o `dot_manage_settings`; solo dan `dot_mentor` o `dot_cep_adviser` |
 | Código de centro, CEP y marca de la lista de altas | `CentreLock`: solo inicio de sesión, procesos sin sesión o administración |
 | REST, AJAX, feeds, sitemaps, búsqueda | No existen: las dotaciones no son contenido de WordPress |
 | Cachés | Página `private, no-store`, `DONOTCACHEPAGE` y `noindex` |
