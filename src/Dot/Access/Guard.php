@@ -169,6 +169,16 @@ final class Guard {
      * @param int $user_id User ID.
      * @return bool
      */
+    public static function can_manage_roster( int $user_id ): bool {
+        return $user_id > 0 && ( user_can( $user_id, Capabilities::ROSTER ) || user_can( $user_id, Capabilities::MANAGE ) );
+    }
+
+    /**
+     * Whether a user configures the source.
+     *
+     * @param int $user_id User ID.
+     * @return bool
+     */
     public static function can_manage( int $user_id ): bool {
         return $user_id > 0 && user_can( $user_id, Capabilities::MANAGE );
     }

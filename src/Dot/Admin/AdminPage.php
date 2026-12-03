@@ -73,6 +73,8 @@ final class AdminPage {
         echo SyncViews::panel( SyncPanel::model( $user_id, $back ), false ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SyncViews escapa cada valor al escribirlo.
         if ( Guard::can_manage( $user_id ) ) {
             echo self::settings_form( $back ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- se escapa dentro.
+        }
+        if ( Guard::can_manage_roster( $user_id ) ) {
             echo self::roster_form( $back ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- se escapa dentro.
         }
         echo '</div></div>';
@@ -169,7 +171,7 @@ final class AdminPage {
         }
         $html .= '<p><strong>Las dos listas son opcionales.</strong> Solo verán las dotaciones las mentorías y las asesorías de CEP que se añadan a su lista (o a quienes se dé el perfil a mano en Usuarios); si una lista se deja vacía, nadie tiene ese perfil.</p>';
         $html .= '<p>Una línea por persona: el usuario con el que inicia sesión, o el correo de su cuenta, y, si hace falta, el código de su CEP de referencia, separados por punto y coma (<code>usuario;90700001</code>). Lo que va tras <code>#</code> es un comentario y se conserva: sirve para agrupar por CEP o anotar el tipo de mentoría (<code># CEP Norte — programa A</code>). Quien esté en una lista recibe ese perfil la próxima vez que entre, aunque todavía no tenga cuenta en este sitio; quien salga de ella lo pierde. Sin código vale el CEP de su cuenta. Los perfiles dados a mano en Usuarios no se tocan.</p>';
-        $html .= '<p>En <strong>Mentorías con centros asignados</strong> cada línea es <code>usuario;código del centro</code>, y la misma persona se repite una vez por centro: ve solo esos centros, no los de su CEP.</p>';
+        $html .= '<p>En <strong>Mentorías con centros asignados</strong> cada línea es una persona seguida de los códigos de sus centros, separados por espacios (<code>usuario;90000001 90000002 90000003</code>): ve solo esos centros, no los de su CEP.</p>';
         $html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
         $html .= '<input type="hidden" name="action" value="' . esc_attr( self::ROSTER_NONCE ) . '">' . wp_nonce_field( self::ROSTER_NONCE, '_wpnonce', false, false );
         $html .= '<input type="hidden" name="dot_back" value="' . esc_attr( $back ) . '">';
@@ -179,7 +181,7 @@ final class AdminPage {
             'roster_centres' => 'Mentorías con centros asignados',
             'roster_adviser' => 'Asesorías de CEP',
         ) as $field => $label ) {
-            $html .= self::row( 'dot-' . $field, $label, '<textarea class="large-text code" rows="8" id="dot-' . esc_attr( $field ) . '" name="' . esc_attr( $field ) . '" autocomplete="off" spellcheck="false">' . esc_textarea( Roster::text( $field ) ) . '</textarea>' );
+            $html .= self::row( 'dot-' . $field, $label, '<textarea class="large-text code form-control font-monospace" rows="8" id="dot-' . esc_attr( $field ) . '" name="' . esc_attr( $field ) . '" autocomplete="off" spellcheck="false">' . esc_textarea( Roster::text( $field ) ) . '</textarea>' );
         }
         $html .= '</tbody></table>';
         $ceps  = UserScope::known_ceps();
@@ -190,7 +192,7 @@ final class AdminPage {
             }
             $html .= '</ul></details>';
         }
-        return $html . '<p><button type="submit" class="button button-primary">Guardar listas</button></p></form></section>';
+        return $html . '<p><button type="submit" class="button button-primary btn btn-primary">Guardar listas</button></p></form></section>';
     }
 
     /**
@@ -213,7 +215,7 @@ final class AdminPage {
      * @return string
      */
     public static function handle_roster( array $post, int $user_id ): string {
-        if ( ! wp_verify_nonce( (string) ( $post['_wpnonce'] ?? '' ), self::ROSTER_NONCE ) || ! Guard::can_manage( $user_id ) ) {
+        if ( ! wp_verify_nonce( (string) ( $post['_wpnonce'] ?? '' ), self::ROSTER_NONCE ) || ! Guard::can_manage_roster( $user_id ) ) {
             wp_die( esc_html( 'No tiene permiso para cambiar estas listas.' ), '', array( 'response' => 403 ) );
         }
         set_transient( 'dot_roster_result_' . $user_id, Roster::save( $post ), 300 );

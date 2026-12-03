@@ -30,11 +30,12 @@ class Test_Screen extends WP_UnitTestCase {
      * Each profile gets its own tabs, in order.
      */
     public function test_tabs_by_profile() {
-        $this->assertSame( array( 'consulta', 'sincronizacion' ), array_keys( Screen::tabs( $this->person( 'administrator' ) ) ) );
+        $this->assertSame( array( 'consulta', 'sincronizacion', 'mentorias' ), array_keys( Screen::tabs( $this->person( 'administrator' ) ) ) );
         $this->assertSame(
             array(
                 'consulta'       => 'Todos los centros',
                 'sincronizacion' => 'Sincronización',
+                'mentorias'      => 'Mentorías',
             ),
             Screen::tabs( $this->person( 'dot_programme_manager' ) )
         );

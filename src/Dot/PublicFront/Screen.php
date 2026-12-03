@@ -90,6 +90,9 @@ final class Screen {
         if ( Guard::can_sync( $user_id ) ) {
             $tabs['sincronizacion'] = 'Sincronización';
         }
+        if ( Guard::can_manage_roster( $user_id ) ) {
+            $tabs['mentorias'] = 'Mentorías';
+        }
         return $tabs;
     }
 
@@ -186,6 +189,15 @@ final class Screen {
                 'title'    => 'Sincronización',
                 'subtitle' => 'La hoja de cálculo es la fuente de los datos. Aquí se trae su última versión, se comprueba y se publica.',
                 'body'     => SyncViews::panel( SyncPanel::model( $user_id, self::url( $base, $tab ) ), false ),
+            );
+        }
+
+        if ( 'mentorias' === $tab ) {
+            return array(
+                'tab'      => $tab,
+                'title'    => 'Mentorías y asesorías',
+                'subtitle' => 'Quién consulta los centros de un CEP o los que tiene asignados. Quien está en una lista recibe el perfil la próxima vez que entra.',
+                'body'     => \Dot\Admin\AdminPage::roster_form( self::url( $base, $tab ) ),
             );
         }
 
