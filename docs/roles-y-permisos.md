@@ -7,7 +7,7 @@
 | Sin sesión | — | — | Ninguno | No | No |
 | Con sesión, sin permiso | — | — | Ninguno | No | No |
 | Equipo directivo | `dot_school_head` | `dot_view_own_centre` | Su centro | No | No |
-| Mentoría | `dot_mentor` | `dot_view_cep_centres` | Centros de su CEP | No | No |
+| Mentoría | `dot_mentor` | `dot_view_cep_centres` | Centros de su CEP o, si está en la lista de centros, solo esos (ADR-0017) | No | No |
 | Asesoría de CEP | `dot_cep_adviser` | `dot_view_cep_centres` | Centros de su CEP | No | No |
 | Responsable del programa | `dot_programme_manager` | `dot_view_all`, `dot_sync` | Todos | Sí | No |
 | Administración | `administrator` | las cinco | Todos | Sí | Sí |

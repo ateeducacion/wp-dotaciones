@@ -163,21 +163,23 @@ final class AdminPage {
             $discarded = (int) $result['discarded'];
             $text      = 'Listas guardadas: ' . (int) $result['kept'] . ' personas.';
             if ( $discarded ) {
-                $text .= ' ' . ( 1 === $discarded ? '1 línea descartada' : $discarded . ' líneas descartadas' ) . ' por no tener la forma «usuario» o «usuario;código de ocho cifras», o por repetir usuario.';
+                $text .= ' ' . ( 1 === $discarded ? '1 línea descartada' : $discarded . ' líneas descartadas' ) . ' por no tener la forma «usuario» o «usuario;código de ocho cifras» (el usuario puede ser el correo), o por repetir usuario.';
             }
             $html .= Views::notice( $discarded ? 'warning' : 'success', $text );
         }
         $html .= '<p><strong>Las dos listas son opcionales.</strong> Solo verán las dotaciones las mentorías y las asesorías de CEP que se añadan a su lista (o a quienes se dé el perfil a mano en Usuarios); si una lista se deja vacía, nadie tiene ese perfil.</p>';
-        $html .= '<p>Una línea por persona: el usuario con el que inicia sesión y, si hace falta, el código de su CEP de referencia, separados por punto y coma (<code>usuario;90700001</code>). Quien esté en una lista recibe ese perfil la próxima vez que entre, aunque todavía no tenga cuenta en este sitio; quien salga de ella lo pierde. Sin código vale el CEP de su cuenta. Los perfiles dados a mano en Usuarios no se tocan.</p>';
+        $html .= '<p>Una línea por persona: el usuario con el que inicia sesión, o el correo de su cuenta, y, si hace falta, el código de su CEP de referencia, separados por punto y coma (<code>usuario;90700001</code>). Lo que va tras <code>#</code> es un comentario y se conserva: sirve para agrupar por CEP o anotar el tipo de mentoría (<code># CEP Norte — programa A</code>). Quien esté en una lista recibe ese perfil la próxima vez que entre, aunque todavía no tenga cuenta en este sitio; quien salga de ella lo pierde. Sin código vale el CEP de su cuenta. Los perfiles dados a mano en Usuarios no se tocan.</p>';
+        $html .= '<p>En <strong>Mentorías con centros asignados</strong> cada línea es <code>usuario;código del centro</code>, y la misma persona se repite una vez por centro: ve solo esos centros, no los de su CEP.</p>';
         $html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
         $html .= '<input type="hidden" name="action" value="' . esc_attr( self::ROSTER_NONCE ) . '">' . wp_nonce_field( self::ROSTER_NONCE, '_wpnonce', false, false );
         $html .= '<input type="hidden" name="dot_back" value="' . esc_attr( $back ) . '">';
         $html .= '<table class="form-table" role="presentation"><tbody>';
         foreach ( array(
-            'roster_mentor'  => 'Mentorías',
+            'roster_mentor'  => 'Mentorías (por CEP)',
+            'roster_centres' => 'Mentorías con centros asignados',
             'roster_adviser' => 'Asesorías de CEP',
         ) as $field => $label ) {
-            $html .= self::row( 'dot-' . $field, $label, '<textarea class="large-text code" rows="8" id="dot-' . esc_attr( $field ) . '" name="' . esc_attr( $field ) . '" autocomplete="off" spellcheck="false">' . esc_textarea( Roster::text( Roster::ROLES[ $field ] ) ) . '</textarea>' );
+            $html .= self::row( 'dot-' . $field, $label, '<textarea class="large-text code" rows="8" id="dot-' . esc_attr( $field ) . '" name="' . esc_attr( $field ) . '" autocomplete="off" spellcheck="false">' . esc_textarea( Roster::text( $field ) ) . '</textarea>' );
         }
         $html .= '</tbody></table>';
         $ceps  = UserScope::known_ceps();

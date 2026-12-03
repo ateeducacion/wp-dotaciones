@@ -26,6 +26,7 @@ class Test_Roster extends WP_UnitTestCase {
         parent::set_up();
         $this->reset_dot();
         delete_option( Roster::OPTION );
+        delete_option( Roster::TEXT );
         $this->publish_grid();
     }
 
@@ -106,6 +107,64 @@ class Test_Roster extends WP_UnitTestCase {
     }
 
     /**
+     * Los comentarios no cuentan, pero se conservan; y la línea puede llevar el correo de la cuenta.
+     */
+    public function test_comments_are_kept_and_the_email_also_works() {
+        $id     = self::factory()->user->create(
+            array(
+                'role'       => 'subscriber',
+                'user_login' => '99999999z',
+                'user_email' => 'persona1@example.org',
+            )
+        );
+        $text   = "# CEP EJEMPLO NORTE\nPERSONA1@example.org;90700001 # Programa A\n\n# Programa B\notra;90700002";
+        $result = Roster::save( array( 'roster_mentor' => $text ) );
+
+        $this->assertSame( 2, $result['kept'] );
+        $this->assertSame( 0, $result['discarded'] );
+        $this->assertSame( $text, Roster::text( 'roster_mentor' ), 'el texto vuelve tal cual se pegó' );
+
+        $person = $this->visit( get_user_by( 'id', $id ) );
+        $this->assertContains( 'dot_mentor', $person->roles );
+        $this->assertSame( '90700001', UserScope::cep_code( $id ) );
+
+        $other = $this->visit( $this->account( 'persona1' ) );
+        $this->assertNotContains( 'dot_mentor', $other->roles, 'el usuario del correo no basta: hace falta el correo entero' );
+    }
+
+    /**
+     * Quien está en la lista de centros ve solo esos centros, no los de su CEP (ADR-0017).
+     */
+    public function test_the_centres_list_shows_only_the_assigned_centres() {
+        $north  = $this->demo_codes_of( '90700001' );
+        $south  = $this->demo_codes_of( '90700002' );
+        $person = $this->account( 'asignada' );
+        update_user_meta( $person->ID, 'codigo', '90700002' );
+        $result = Roster::save(
+            array(
+                'roster_centres' => 'asignada;' . $north[0] . " # uno\nasignada;" . $south[0] . "\nasignada\nasignada;123",
+            )
+        );
+        $this->assertSame( 1, $result['kept'] );
+        $this->assertSame( 2, $result['discarded'], 'sin centro o con un código mal escrito, la línea no vale' );
+
+        $person = $this->visit( $person );
+        $this->assertContains( 'dot_mentor', $person->roles );
+        $expected = array( $north[0], $south[0] );
+        sort( $expected, SORT_STRING );
+        $this->assertSame( $expected, Guard::scope( $person->ID )['codes'], 'sus centros, aunque su cuenta sea de un CEP' );
+        foreach ( array_slice( $south, 1 ) as $other ) {
+            $this->assertFalse( Guard::can_view_centre( $person->ID, $other ) );
+        }
+        $this->assertSame( 'Mis centros', \Dot\PublicFront\Screen::consultation_label( $person->ID ) );
+
+        Roster::save( array( 'roster_mentor' => 'otra;90700001' ) );
+        $person = $this->visit( $person );
+        $this->assertNotContains( 'dot_mentor', $person->roles );
+        $this->assertSame( array(), Guard::scope( $person->ID )['codes'], 'fuera de la lista no ve nada' );
+    }
+
+    /**
      * Los perfiles dados a mano en Usuarios no los toca la lista.
      */
     public function test_profiles_given_by_hand_are_left_alone() {
@@ -131,12 +190,14 @@ class Test_Roster extends WP_UnitTestCase {
         $this->assertSame(
             array(
                 'bien1' => array(
-                    'role' => 'dot_mentor',
-                    'cep'  => '90700001',
+                    'role'    => 'dot_mentor',
+                    'cep'     => '90700001',
+                    'centres' => array(),
                 ),
                 'sola'  => array(
-                    'role' => 'dot_mentor',
-                    'cep'  => '',
+                    'role'    => 'dot_mentor',
+                    'cep'     => '',
+                    'centres' => array(),
                 ),
             ),
             Roster::entries()
@@ -213,6 +274,7 @@ class Test_Roster extends WP_UnitTestCase {
         $this->assertStringContainsString( 'asesor1;90700002', $form );
         $this->assertStringContainsString( '1 línea descartada', $form );
         $this->assertStringContainsString( 'CEP EJEMPLO NORTE', $form, 'los códigos de CEP de la hoja, a mano' );
-        $this->assertStringNotContainsString( 'mal;1', $form );
+        $this->assertStringContainsString( 'mal;1', $form, 'lo descartado sigue en el cuadro para corregirlo' );
+        $this->assertArrayNotHasKey( 'mal', Roster::entries() );
     }
 }

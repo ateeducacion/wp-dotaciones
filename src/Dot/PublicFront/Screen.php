@@ -9,6 +9,7 @@ namespace Dot\PublicFront;
 
 use Dot\Access\Capabilities;
 use Dot\Access\Guard;
+use Dot\Access\Roster;
 use Dot\Repository\Store;
 use Dot\Sync\Settings;
 
@@ -103,7 +104,7 @@ final class Screen {
             return 'Todos los centros';
         }
         if ( user_can( $user_id, Capabilities::VIEW_CEP ) ) {
-            return 'Centros de mi CEP';
+            return null !== Roster::assigned_centres( $user_id ) ? 'Mis centros' : 'Centros de mi CEP';
         }
         return 'Mi centro';
     }

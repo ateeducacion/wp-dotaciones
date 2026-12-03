@@ -42,3 +42,4 @@ despliega y vive en `.local/`.
 | [ADR-0014](ADR-0014-nadie-puede-cambiar-su-propio-ambito.md) | Un centro nunca ve otro: nadie puede cambiar el dato que decide su ámbito | Propuesta |
 | [ADR-0015](ADR-0015-la-consulta-es-una-tabla-de-centros-por-materiales.md) | La consulta es una tabla de centros por materiales; la ficha, una tarjeta por material | Propuesta |
 | [ADR-0016](ADR-0016-altas-por-el-directorio-y-por-listas.md) | Las direcciones reciben su perfil del directorio corporativo; mentorías y asesorías, de dos listas | Propuesta |
+| [ADR-0017](ADR-0017-mentorias-con-centros-asignados.md) | Las mentorías con centros asignados ven esos centros, no los de su CEP | Propuesta |

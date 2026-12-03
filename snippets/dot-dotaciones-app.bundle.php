@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Dot
- * @version 0.0.4
+ * @version 0.0.5
  */
 
 // phpcs:disable
@@ -2237,10 +2237,13 @@ use Dot\Domain\Codes;
 
 
 
+
+
 if ( ! class_exists( 'Dot\Access\Roster', false ) ) {
 final class Roster {
 
     public const OPTION  = 'dot_roster';
+    public const TEXT    = 'dot_roster_text';
     public const GRANTED = 'dot_roster_role';
 
 
@@ -2249,7 +2252,13 @@ final class Roster {
     public const ROLES = array(
         'roster_mentor'  => 'dot_mentor',
         'roster_adviser' => 'dot_cep_adviser',
+        'roster_centres' => 'dot_mentor',
     );
+
+
+
+
+    public const CENTRES_FIELD = 'roster_centres';
 
 
 
@@ -2276,10 +2285,38 @@ final class Roster {
 
 
 
-    public static function text( string $role ): string {
+    public static function entry( \WP_User $user ): ?array {
+        $entries = self::entries();
+
+        return $entries[ strtolower( $user->user_login ) ] ?? $entries[ strtolower( $user->user_email ) ] ?? null;
+    }
+
+
+
+
+
+
+
+    public static function assigned_centres( int $user_id ): ?array {
+        $user  = get_user_by( 'id', $user_id );
+        $entry = $user ? self::entry( $user ) : null;
+        return null !== $entry && ! empty( $entry['centres'] ) ? $entry['centres'] : null;
+    }
+
+
+
+
+
+
+
+    public static function text( string $field ): string {
+        $texts = get_option( self::TEXT, array() );
+        if ( is_array( $texts ) && isset( $texts[ $field ] ) ) {
+            return (string) $texts[ $field ];
+        }
         $lines = array();
         foreach ( self::entries() as $login => $entry ) {
-            if ( $entry['role'] === $role ) {
+            if ( self::CENTRES_FIELD !== $field && self::ROLES[ $field ] === $entry['role'] && empty( $entry['centres'] ) ) {
                 $lines[] = $login . ( '' !== $entry['cep'] ? ';' . $entry['cep'] : '' );
             }
         }
@@ -2296,35 +2333,67 @@ final class Roster {
 
 
 
+
+
+
     public static function save( array $post ): array {
         $entries   = array();
+        $from      = array();
+        $texts     = array();
         $discarded = 0;
         foreach ( self::ROLES as $field => $role ) {
-            $text = isset( $post[ $field ] ) && is_string( $post[ $field ] ) ? $post[ $field ] : '';
+            $text            = isset( $post[ $field ] ) && is_string( $post[ $field ] ) ? $post[ $field ] : '';
+            $texts[ $field ] = sanitize_textarea_field( $text );
             foreach ( preg_split( '/\R/', $text ) as $line ) {
-                if ( '' === trim( $line ) ) {
+                $line = trim( explode( '#', $line, 2 )[0] );
+                if ( '' === $line ) {
                     continue;
                 }
-                $parts = preg_split( '/[;,\s]+/', trim( $line ) );
-                $login = strtolower( (string) $parts[0] );
-                $cep   = isset( $parts[1] ) ? Codes::centre( $parts[1] ) : '';
-                if ( count( $parts ) > 2 || '' === $login || sanitize_user( $login, true ) !== $login
-                    || ( isset( $parts[1] ) && '' === $cep ) || isset( $entries[ $login ] ) ) {
+                $centres = self::CENTRES_FIELD === $field;
+                $parsed  = self::parse_line( $line, $centres );
+                $login   = $parsed[0] ?? '';
+                $codes   = $parsed[1] ?? array();
+                $merge   = $centres && ( $from[ $login ] ?? '' ) === $field;
+                if ( null === $parsed || ( isset( $entries[ $login ] ) && ! $merge ) ) {
                     ++$discarded;
                     continue;
                 }
+                $from[ $login ] = $field;
+                if ( $centres ) {
+                    $codes = array_values( array_unique( array_merge( $merge ? $entries[ $login ]['centres'] : array(), $codes ) ) );
+                }
                 $entries[ $login ] = array(
-                    'role' => $role,
-                    'cep'  => $cep,
+                    'role'    => $role,
+                    'cep'     => $centres ? '' : (string) ( $codes[0] ?? '' ),
+                    'centres' => $centres ? $codes : array(),
                 );
             }
         }
 
         update_option( self::OPTION, $entries, true );
+        update_option( self::TEXT, $texts, false );
         return array(
             'kept'      => count( $entries ),
             'discarded' => $discarded,
         );
+    }
+
+
+
+
+
+
+
+
+    private static function parse_line( string $line, bool $centres ): ?array {
+        $parts = preg_split( '/[;,\s]+/', $line );
+        $login = strtolower( (string) array_shift( $parts ) );
+        $codes = array_map( array( Codes::class, 'centre' ), $parts );
+        $valid = str_contains( $login, '@' ) ? is_email( $login ) === $login : sanitize_user( $login, true ) === $login;
+        if ( '' === $login || ! $valid || in_array( '', $codes, true ) || ( $centres ? ! $codes : count( $codes ) > 1 ) ) {
+            return null;
+        }
+        return array( $login, $codes );
     }
 
 
@@ -2346,7 +2415,7 @@ final class Roster {
 
 
     public static function apply( \WP_User $user ): void {
-        $entry   = self::entries()[ strtolower( $user->user_login ) ] ?? null;
+        $entry   = self::entry( $user );
         $granted = (string) get_user_option( self::GRANTED, $user->ID );
         $granted = in_array( $granted, self::ROLES, true ) ? $granted : '';
         if ( null === $entry && '' === $granted ) {
@@ -2493,6 +2562,15 @@ final class Guard {
         if ( ! user_can( $user_id, Capabilities::VIEW_CEP ) ) {
             return array();
         }
+
+        $assigned = Roster::assigned_centres( $user_id );
+        if ( null !== $assigned ) {
+            $codes = array_fill_keys( array_values( array_intersect( $assigned, array_map( 'strval', array_keys( $centres ) ) ) ), true );
+            if ( ! $codes ) {
+                $reasons[] = 'assigned_without_centres';
+            }
+            return $codes;
+        }
         $cep = UserScope::cep_code( $user_id );
         if ( '' === $cep ) {
             $reasons[] = 'no_cep';
@@ -2564,13 +2642,14 @@ final class Guard {
 
     public static function reason_message( string $reason ): string {
         $messages = array(
-            'login'               => 'Inicie sesión para consultar las dotaciones.',
-            'no_permission'       => 'Su cuenta no tiene permiso para consultar las dotaciones. Si cree que debería tenerlo, contacte con quien coordina el programa.',
-            'no_centre'           => 'No se ha podido identificar el centro de su cuenta, así que no se muestra ninguno. Contacte con quien coordina el programa.',
-            'not_in_programme'    => 'Su centro no figura en las dotaciones de esta actuación.',
-            'no_cep'              => 'Su cuenta no tiene un CEP de referencia asignado, así que no se muestra ningún centro. Contacte con quien coordina el programa.',
-            'cep_without_centres' => 'Ningún centro de su CEP de referencia figura en las dotaciones de esta actuación.',
-            'no_data'             => 'Todavía no hay datos de dotaciones. Quien coordina el programa tiene que sincronizarlos.',
+            'login'                    => 'Inicie sesión para consultar las dotaciones.',
+            'no_permission'            => 'Su cuenta no tiene permiso para consultar las dotaciones. Si cree que debería tenerlo, contacte con quien coordina el programa.',
+            'no_centre'                => 'No se ha podido identificar el centro de su cuenta, así que no se muestra ninguno. Contacte con quien coordina el programa.',
+            'not_in_programme'         => 'Su centro no figura en las dotaciones de esta actuación.',
+            'no_cep'                   => 'Su cuenta no tiene un CEP de referencia asignado, así que no se muestra ningún centro. Contacte con quien coordina el programa.',
+            'cep_without_centres'      => 'Ningún centro de su CEP de referencia figura en las dotaciones de esta actuación.',
+            'assigned_without_centres' => 'Ninguno de los centros que tiene asignados figura en las dotaciones de esta actuación.',
+            'no_data'                  => 'Todavía no hay datos de dotaciones. Quien coordina el programa tiene que sincronizarlos.',
         );
         return $messages[ $reason ] ?? $messages['no_permission'];
     }
@@ -4294,6 +4373,7 @@ namespace Dot\PublicFront;
 
 use Dot\Access\Capabilities;
 use Dot\Access\Guard;
+use Dot\Access\Roster;
 use Dot\Repository\Store;
 use Dot\Sync\Settings;
 
@@ -4389,7 +4469,7 @@ final class Screen {
             return 'Todos los centros';
         }
         if ( user_can( $user_id, Capabilities::VIEW_CEP ) ) {
-            return 'Centros de mi CEP';
+            return null !== Roster::assigned_centres( $user_id ) ? 'Mis centros' : 'Centros de mi CEP';
         }
         return 'Mi centro';
     }
@@ -4865,21 +4945,23 @@ final class AdminPage {
             $discarded = (int) $result['discarded'];
             $text      = 'Listas guardadas: ' . (int) $result['kept'] . ' personas.';
             if ( $discarded ) {
-                $text .= ' ' . ( 1 === $discarded ? '1 línea descartada' : $discarded . ' líneas descartadas' ) . ' por no tener la forma «usuario» o «usuario;código de ocho cifras», o por repetir usuario.';
+                $text .= ' ' . ( 1 === $discarded ? '1 línea descartada' : $discarded . ' líneas descartadas' ) . ' por no tener la forma «usuario» o «usuario;código de ocho cifras» (el usuario puede ser el correo), o por repetir usuario.';
             }
             $html .= Views::notice( $discarded ? 'warning' : 'success', $text );
         }
         $html .= '<p><strong>Las dos listas son opcionales.</strong> Solo verán las dotaciones las mentorías y las asesorías de CEP que se añadan a su lista (o a quienes se dé el perfil a mano en Usuarios); si una lista se deja vacía, nadie tiene ese perfil.</p>';
-        $html .= '<p>Una línea por persona: el usuario con el que inicia sesión y, si hace falta, el código de su CEP de referencia, separados por punto y coma (<code>usuario;90700001</code>). Quien esté en una lista recibe ese perfil la próxima vez que entre, aunque todavía no tenga cuenta en este sitio; quien salga de ella lo pierde. Sin código vale el CEP de su cuenta. Los perfiles dados a mano en Usuarios no se tocan.</p>';
+        $html .= '<p>Una línea por persona: el usuario con el que inicia sesión, o el correo de su cuenta, y, si hace falta, el código de su CEP de referencia, separados por punto y coma (<code>usuario;90700001</code>). Lo que va tras <code>#</code> es un comentario y se conserva: sirve para agrupar por CEP o anotar el tipo de mentoría (<code># CEP Norte — programa A</code>). Quien esté en una lista recibe ese perfil la próxima vez que entre, aunque todavía no tenga cuenta en este sitio; quien salga de ella lo pierde. Sin código vale el CEP de su cuenta. Los perfiles dados a mano en Usuarios no se tocan.</p>';
+        $html .= '<p>En <strong>Mentorías con centros asignados</strong> cada línea es <code>usuario;código del centro</code>, y la misma persona se repite una vez por centro: ve solo esos centros, no los de su CEP.</p>';
         $html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
         $html .= '<input type="hidden" name="action" value="' . esc_attr( self::ROSTER_NONCE ) . '">' . wp_nonce_field( self::ROSTER_NONCE, '_wpnonce', false, false );
         $html .= '<input type="hidden" name="dot_back" value="' . esc_attr( $back ) . '">';
         $html .= '<table class="form-table" role="presentation"><tbody>';
         foreach ( array(
-            'roster_mentor'  => 'Mentorías',
+            'roster_mentor'  => 'Mentorías (por CEP)',
+            'roster_centres' => 'Mentorías con centros asignados',
             'roster_adviser' => 'Asesorías de CEP',
         ) as $field => $label ) {
-            $html .= self::row( 'dot-' . $field, $label, '<textarea class="large-text code" rows="8" id="dot-' . esc_attr( $field ) . '" name="' . esc_attr( $field ) . '" autocomplete="off" spellcheck="false">' . esc_textarea( Roster::text( Roster::ROLES[ $field ] ) ) . '</textarea>' );
+            $html .= self::row( 'dot-' . $field, $label, '<textarea class="large-text code" rows="8" id="dot-' . esc_attr( $field ) . '" name="' . esc_attr( $field ) . '" autocomplete="off" spellcheck="false">' . esc_textarea( Roster::text( $field ) ) . '</textarea>' );
         }
         $html .= '</tbody></table>';
         $ceps  = UserScope::known_ceps();

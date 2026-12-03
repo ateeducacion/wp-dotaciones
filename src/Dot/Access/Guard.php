@@ -101,6 +101,15 @@ final class Guard {
         if ( ! user_can( $user_id, Capabilities::VIEW_CEP ) ) {
             return array();
         }
+        // Quien está en la lista de centros ve esos centros y no los de su CEP (ADR-0017).
+        $assigned = Roster::assigned_centres( $user_id );
+        if ( null !== $assigned ) {
+            $codes = array_fill_keys( array_values( array_intersect( $assigned, array_map( 'strval', array_keys( $centres ) ) ) ), true );
+            if ( ! $codes ) {
+                $reasons[] = 'assigned_without_centres';
+            }
+            return $codes;
+        }
         $cep = UserScope::cep_code( $user_id );
         if ( '' === $cep ) {
             $reasons[] = 'no_cep';
@@ -172,13 +181,14 @@ final class Guard {
      */
     public static function reason_message( string $reason ): string {
         $messages = array(
-            'login'               => 'Inicie sesión para consultar las dotaciones.',
-            'no_permission'       => 'Su cuenta no tiene permiso para consultar las dotaciones. Si cree que debería tenerlo, contacte con quien coordina el programa.',
-            'no_centre'           => 'No se ha podido identificar el centro de su cuenta, así que no se muestra ninguno. Contacte con quien coordina el programa.',
-            'not_in_programme'    => 'Su centro no figura en las dotaciones de esta actuación.',
-            'no_cep'              => 'Su cuenta no tiene un CEP de referencia asignado, así que no se muestra ningún centro. Contacte con quien coordina el programa.',
-            'cep_without_centres' => 'Ningún centro de su CEP de referencia figura en las dotaciones de esta actuación.',
-            'no_data'             => 'Todavía no hay datos de dotaciones. Quien coordina el programa tiene que sincronizarlos.',
+            'login'                    => 'Inicie sesión para consultar las dotaciones.',
+            'no_permission'            => 'Su cuenta no tiene permiso para consultar las dotaciones. Si cree que debería tenerlo, contacte con quien coordina el programa.',
+            'no_centre'                => 'No se ha podido identificar el centro de su cuenta, así que no se muestra ninguno. Contacte con quien coordina el programa.',
+            'not_in_programme'         => 'Su centro no figura en las dotaciones de esta actuación.',
+            'no_cep'                   => 'Su cuenta no tiene un CEP de referencia asignado, así que no se muestra ningún centro. Contacte con quien coordina el programa.',
+            'cep_without_centres'      => 'Ningún centro de su CEP de referencia figura en las dotaciones de esta actuación.',
+            'assigned_without_centres' => 'Ninguno de los centros que tiene asignados figura en las dotaciones de esta actuación.',
+            'no_data'                  => 'Todavía no hay datos de dotaciones. Quien coordina el programa tiene que sincronizarlos.',
         );
         return $messages[ $reason ] ?? $messages['no_permission'];
     }

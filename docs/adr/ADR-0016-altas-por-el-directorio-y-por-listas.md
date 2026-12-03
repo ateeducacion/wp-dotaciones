@@ -97,3 +97,19 @@ Opción 3.
 
 - Si el centro de la cuenta de una mentoría ya es su CEP, basta su usuario en
   la lista, sin código (ADR-0010).
+
+## Adenda (2026-12-03): comentarios y correo en las listas
+
+- **Comentarios.** Lo que sigue a `#` en una línea no cuenta. El texto de cada
+  lista se guarda tal cual se pegó en la opción `dot_roster_text`, sin
+  autocarga, y es lo que vuelve a enseñar el formulario: así se agrupa por CEP
+  y se anota de qué programa es cada persona, y una línea descartada sigue a
+  la vista para corregirla. `dot_roster` guarda solo lo validado.
+- **Correo.** En el sitio de destino el usuario de WordPress es el DNI, y
+  las listas que mandan las áreas traen el usuario corporativo. Por eso la
+  línea puede llevar el correo completo de la cuenta en lugar del usuario; se
+  busca primero por usuario y luego por correo. No basta la parte anterior a
+  la `@`. Cambiar el propio correo en el perfil exige confirmarlo desde la
+  nueva dirección ([`send_confirmation_on_profile_email()`](https://developer.wordpress.org/reference/functions/send_confirmation_on_profile_email/)),
+  así que nadie se apunta poniéndose el correo de otra persona
+  (`test-roster.php`).

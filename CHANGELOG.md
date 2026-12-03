@@ -8,6 +8,14 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.0.5] — 2026-12-03
+
+### Añadido
+
+- Tercera lista en Herramientas → Dotaciones, «Mentorías con centros asignados»: una línea por centro, y quien está en ella ve solo esos centros, no los de su CEP (ADR-0017)
+- Las listas de altas admiten comentarios con `#` y guardan el texto tal cual se pegó, para agrupar por CEP o anotar el programa de cada persona
+- Una línea de las listas puede llevar el correo de la cuenta en lugar del usuario, para los sitios donde el usuario es el DNI
+
 ## [0.0.4] — 2026-12-01
 
 ### Cambiado

@@ -75,8 +75,11 @@ se invalida si lo publicado cambia.
 
 ## `dot_roster` — listas de altas
 
-Usuario de inicio de sesión => `role` (`dot_mentor` o `dot_cep_adviser`) y
-`cep` (ocho cifras, o '' para el de su cuenta). Con autocarga: es pequeña y se
+Usuario de inicio de sesión o correo => `role` (`dot_mentor` o `dot_cep_adviser`),
+`cep` (ocho cifras, o '' para el de su cuenta) y `centres` (los centros
+asignados por la tercera lista; si hay alguno, mandan sobre el CEP,
+ADR-0017). El texto de cada lista, con sus comentarios, va aparte en
+`dot_roster_text`, sin autocarga. Con autocarga: es pequeña y se
 consulta en cada visita con sesión (ADR-0016).
 
 ## Datos de las personas
