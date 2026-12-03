@@ -8,6 +8,12 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.0.7] — 2026-12-03
+
+### Cambiado
+
+- Las listas de mentorías y asesorías ocupan todo el ancho, con el título y una línea de ayuda encima de cada caja, y cada persona se ve en una sola línea (#2)
+
 ## [0.0.6] — 2026-12-03
 
 ### Añadido
