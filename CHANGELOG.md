@@ -8,6 +8,12 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.0.9] — 2026-12-03
+
+### Cambiado
+
+- El menú de la cuenta muestra «Centros asignados» a quien está en la lista de centros asignados, en lugar de presentarlo como mentoría (#4)
+
 ## [0.0.8] — 2026-12-03
 
 ### Cambiado
