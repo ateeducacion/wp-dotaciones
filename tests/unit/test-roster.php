@@ -157,6 +157,7 @@ class Test_Roster extends WP_UnitTestCase {
             $this->assertFalse( Guard::can_view_centre( $person->ID, $other ) );
         }
         $this->assertSame( 'Mis centros', \Dot\PublicFront\Screen::consultation_label( $person->ID ) );
+        $this->assertSame( 'Centros asignados', \Dot\PublicFront\Screen::role_label( $person ), 'en el menú de la cuenta no figura como mentoría' );
 
         Roster::save( array( 'roster_mentor' => 'otra;90700001' ) );
         $person = $this->visit( $person );
