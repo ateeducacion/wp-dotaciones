@@ -233,7 +233,7 @@ cada una están en [`.agents/skills/README.md`](.agents/skills/README.md).
 
 | Para | Skills |
 |---|---|
-| Seguridad | `security-audit`, `wp-plugin-security`, `github-actions-hardening` |
+| Seguridad | `wp-plugin-security`, `github-actions-hardening` |
 | WordPress | `wp-plugin-development`, `wp-performance`, `wp-wpcli-and-ops`, `wp-project-triage`, `wp-playground`, `blueprint` |
 | Pruebas | `playwright-cli` |
 | Despliegue | `wp-code-snippets`, `desplegar-en-produccion` (propia) |
