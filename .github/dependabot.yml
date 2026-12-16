@@ -1,18 +1,25 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-
+# Dependabot del aplicativo (R-12.2). Revisa cada día Composer, donde está el
+# kit, y las acciones, donde está la etiqueta de su workflow común. Lo de
+# terceros espera una semana desde que se publica, por si se retira; el kit no
+# espera. npm va aparte, con sus grupos y sus ignorados.
 version: 2
 updates:
-  - package-ecosystem: "github-actions" # See documentation for possible values
-    directory: "/" # Location of package manifests
+  - package-ecosystem: composer
+    directory: /
     schedule:
-      interval: "weekly"
-  - package-ecosystem: "composer" # See documentation for possible values
-    directory: "/" # Location of package manifests
+      interval: daily
+    cooldown:
+      default-days: 7
+      exclude:
+        - ateeducacion/wp-snippet-app-kit*
+  - package-ecosystem: github-actions
+    directory: /
     schedule:
-      interval: "weekly"
+      interval: daily
+    cooldown:
+      default-days: 7
+      exclude:
+        - ateeducacion/wp-snippet-app-kit*
   - package-ecosystem: "npm" # @wordpress/env y su lockfile (utillaje de desarrollo)
     directory: "/" # Location of package manifests
     schedule:

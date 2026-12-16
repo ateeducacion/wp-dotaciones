@@ -39,7 +39,7 @@
     },
     {
       "step": "runPHP",
-      "code": "<?php require_once '/wordpress/wp-load.php'; require '/wordpress/wp-content/dot-dev/scripts/sync-snippets.php';"
+      "code": "<?php require_once '/wordpress/wp-load.php';\n$plugin = require '/wordpress/wp-content/dot-dev/vendor/ateeducacion/wp-snippet-app-kit/src/Dev/load.php';\n[ $lines, $failed ] = \\SnippetAppKit\\Dev\\Report::of( \\SnippetAppKit\\Dev\\Sync::run( $plugin, '/wordpress/wp-content/dot-dev/snippets', 'dot' ) );\nif ( $failed ) { throw new Exception( implode( \"\\n\", $lines ) ); }"
     },
     {
       "step": "runPHP",
@@ -48,6 +48,10 @@
     {
       "step": "runPHP",
       "code": "<?php require_once '/wordpress/wp-load.php'; require '/wordpress/wp-content/dot-dev/scripts/seed-demo.php';"
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php require_once '/wordpress/wp-load.php'; require '/wordpress/wp-content/dot-dev/scripts/check-shortcode.php';"
     }
   ]
 }

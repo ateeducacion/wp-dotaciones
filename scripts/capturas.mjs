@@ -51,7 +51,11 @@ async function login( page, user ) {
     await page.goto( `${ BASE }/wp-login.php`, { waitUntil: 'domcontentloaded' } );
     await page.fill( '#user_login', user );
     await page.fill( '#user_pass', 'password' );
-    await Promise.all( [ page.waitForNavigation( { waitUntil: 'domcontentloaded' } ), page.click( '#wp-submit' ) ] );
+    // Se espera a salir de wp-login.php y no a una navegación concreta:
+    // waitForNavigation, obsoleta, no ve el salto del POST y se queda
+    // esperando hasta agotar el tiempo.
+    await page.click( '#wp-submit' );
+    await page.waitForURL( ( url ) => ! url.pathname.startsWith( '/wp-login' ), { waitUntil: 'domcontentloaded' } );
 }
 
 /**

@@ -21,7 +21,7 @@ No es un plugin: se despliega como **Code Snippets**
 
 ## Empezar
 
-Requisitos: Docker, PHP ≥ 8.1 con Composer, y Node.js ≥ 22.14.
+Requisitos: Docker, PHP ≥ 8.3 con Composer, y Node.js ≥ 22.14.
 
 ```bash
 make install   # dependencias de Composer y npm
@@ -31,6 +31,11 @@ make check     # lint, PHPMD, comprobaciones, Vitest y PHPUnit
 
 Abre <http://localhost:8598/dotaciones/> (`admin` / `password`).
 Sin Docker: `make playground`.
+
+El andamiaje de desarrollo (empaquetado, sincronización de snippets, `Makefile`,
+CI y skills compartidas) viene del kit
+[`ateeducacion/wp-snippet-app-kit`](https://github.com/ateeducacion/wp-snippet-app-kit),
+instalado con Composer en `require-dev` (ADR-0019).
 
 ## Usuarios de prueba
 

@@ -1,4 +1,9 @@
 <?xml version="1.0"?>
+<!--
+  The template of an app's phpunit.xml.dist (R-9.3): PHPUnit cannot inherit a
+  configuration, so each app keeps a copy. The bootstrap is the app's own, which
+  requires the kit's first and then loads the fixtures of the suite.
+-->
 <phpunit
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   bootstrap="tests/bootstrap.php"

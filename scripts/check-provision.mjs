@@ -11,7 +11,7 @@
  * un tercer lenguaje es un requisito más que instalar en cada máquina y en CI.
  */
 
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { tmpdir } from 'node:os';
@@ -19,51 +19,6 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve( dirname( fileURLToPath( import.meta.url ) ), '..' );
-
-/**
- * Trocea una orden como lo haría una shell, respetando las comillas.
- *
- * Lo justo para leer un `run:` de un workflow: comillas simples y dobles, sin
- * expansión de variables ni escapes, que en un workflow no hacen falta.
- *
- * @param {string} order The command line.
- * @return {string[]} Its words.
- */
-function shellSplit( order ) {
-	const words = [];
-	let current = '';
-	let quote = '';
-	let open = false;
-
-	for ( const ch of order ) {
-		if ( quote ) {
-			if ( ch === quote ) {
-				quote = '';
-			} else {
-				current += ch;
-			}
-			continue;
-		}
-		if ( '"' === ch || "'" === ch ) {
-			quote = ch;
-			open = true;
-			continue;
-		}
-		if ( /\s/.test( ch ) ) {
-			if ( current || open ) {
-				words.push( current );
-				current = '';
-				open = false;
-			}
-			continue;
-		}
-		current += ch;
-	}
-	if ( current || open ) {
-		words.push( current );
-	}
-	return words;
-}
 
 /**
  * Para con un mensaje que dice qué se esperaba.
@@ -94,6 +49,7 @@ const STEPS = [
 	'sync-snippets',
 	'provision-roles.php',
 	'seed-demo.php',
+	'check-shortcode.php',
 ];
 
 /**
@@ -223,44 +179,9 @@ try {
 		}
 	}
 
-	console.log( 'Provisión: éxito y fallos de los seis pasos comprobados; solo el idioma es opcional.' );
-
-	/*
-	 * El workflow de PHPMD no ejecuta phpmd a mano: llama a `make phpmd`
-	 * pasándole el formato y el fichero de informe. Si el target dejara de
-	 * reenviarlos, la ejecución seguiría en verde escupiendo texto y el SARIF no
-	 * se escribiría nunca, así que se comprueba que lo que ordena el workflow
-	 * llega al comando.
-	 */
-	const workflow = readFileSync( join( ROOT, '.github/workflows/phpmd.yml' ), 'utf8' );
-	const order = workflow
-		.split( '\n' )
-		.map( ( line ) => line.trim() )
-		.find( ( line ) => line.includes( 'run:' ) && line.includes( 'make phpmd' ) );
-	expect( Boolean( order ), 'el workflow de PHPMD ya no llama a `make phpmd`' );
+	console.log( `Provisión: éxito y fallos de los ${ STEPS.length } pasos del Makefile comprobados; solo el idioma es opcional.` );
 
 	comprobarWorkflows();
-
-	// Lo que va detrás de `run:`, sin la palabra `make`, es lo que se le pasa.
-	// Se trocea como lo haría una shell y no por espacios: uno de los
-	// argumentos viene entrecomillado y lleva espacios dentro.
-	const args = shellSplit( order.split( 'run:' )[ 1 ].trim() ).slice( 1 );
-
-	const rendered = execFileSync( 'make', [ '--dry-run', ...args ], {
-		cwd: ROOT,
-		encoding: 'utf8',
-	} );
-	expect(
-		rendered.includes( 'phpmd.xml' ) && rendered.includes( 'sarif' ),
-		'`make phpmd` no reenvía el formato que pide el workflow',
-		rendered
-	);
-	expect(
-		rendered.includes( '--reportfile-sarif phpmd-results.sarif' ),
-		'`make phpmd` no reenvía el fichero de informe que pide el workflow',
-		rendered
-	);
-	console.log( 'PHPMD: el target reenvía el formato y el fichero de informe que pide el workflow.' );
 } finally {
 	rmSync( workdir, { recursive: true, force: true } );
 }

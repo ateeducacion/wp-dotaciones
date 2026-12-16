@@ -36,7 +36,7 @@ jobs:
     runs-on: ${{ vars.USE_SELFHOSTED_RUNNER == 'true' && !github.event.pull_request.head.repo.fork && 'self-hosted' || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # El blueprint del PR: el mismo de la raíz, apuntando a esta rama.
       # `--arg` y no interpolación de shell: el nombre de una rama lo escribe
@@ -57,7 +57,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Publicar el enlace en el PR
-        uses: WordPress/action-wp-playground-pr-preview@v4
+        uses: WordPress/action-wp-playground-pr-preview@1b15093d61b5e98cdfeb31466f34ade495762cd7 # v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           blueprint: ${{ steps.bp.outputs.json }}

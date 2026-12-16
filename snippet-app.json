@@ -1,0 +1,56 @@
+{
+	"$schema": "vendor/ateeducacion/wp-snippet-app-kit/schema/snippet-app.schema.json",
+	"name": "Consulta de dotaciones",
+	"slug": "dotaciones",
+	"prefix": "dot",
+	"namespace": "Dot",
+	"php": "8.3",
+	"source": "src/Dot",
+	"changelog": "CHANGELOG.md",
+	"snippets": {
+		"dir": "snippets",
+		"tag": "dot"
+	},
+	"bundles": [
+		{
+			"type": "src",
+			"output": "snippets/dot-dotaciones-app.bundle.php",
+			"header": {
+				"name": "DOT — Consulta de dotaciones",
+				"description": "Consulta, por ámbitos de acceso, del material asignado a cada centro, sincronizada desde una hoja de cálculo. Código generado desde src/Dot — no editar a mano; ejecutar make bundle.",
+				"scope": "global",
+				"priority": 15
+			},
+			"boot": "Dot\\App::boot",
+			"ignore": [
+				"bootstrap.php",
+				"load-order.php"
+			],
+			"assets": {
+				"dirs": [
+					"css",
+					"js"
+				],
+				"setter": "Dot\\PublicFront\\Assets::set_inline"
+			}
+		}
+	],
+	"wp_env": {
+		"mount": "wp-content/dot-dev",
+		"port": 8598,
+		"tests_port": 8599
+	},
+	"provision": [
+		"scripts/provision-roles.php",
+		"scripts/seed-demo.php",
+		"scripts/check-shortcode.php"
+	],
+	"check": {
+		"classes": [
+			"Dot\\App"
+		],
+		"functions": [
+			"dot_register_roles"
+		]
+	}
+}

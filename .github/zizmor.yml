@@ -1,0 +1,10 @@
+# zizmor del aplicativo. Las acciones de terceros se fijan por SHA, y el
+# workflow común del kit, por la etiqueta de su versión (R-10.4): el
+# repositorio del kit usa SHA-256, y zizmor solo reconoce commits de 40
+# caracteres. La excepción es para ese workflow y ningún otro fichero del kit;
+# que sea una etiqueta y no una rama lo comprueba quien revisa el PR.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml: ref-pin

@@ -122,6 +122,6 @@ Dotaciones.
 | Ámbitos y permisos | `tests/unit/test-access.php` |
 | Pantalla | `tests/unit/test-page.php` |
 | Formularios y escritorio | `tests/unit/test-sync-actions.php` |
-| Roles, orden de carga, bundle, sincronización de snippets | `tests/unit/test-roles-and-profiles.php`, `test-load-order.php`, `test-bundle.php`, `test-snippet-sync.php` |
+| Roles, orden de carga, bundle | `tests/unit/test-roles-and-profiles.php`, `test-load-order.php`, `test-bundle.php` |
 | Guion | `tests/js/dot-app.test.js` |
 | Navegador, perfiles y aislamiento | `scripts/capturas.mjs` (`make capturas`) |

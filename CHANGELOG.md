@@ -8,6 +8,16 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [Unreleased]
+
+### Cambiado
+
+- El andamiaje de desarrollo (empaquetador, sincronización de snippets, `Makefile`, presets de PHPCS, PHPMD y PHPUnit, CI y skills compartidas) viene del kit `ateeducacion/wp-snippet-app-kit` 1.0.0, instalado como dependencia de desarrollo de Composer (ADR-0019). Se retiran `build/pack-snippet.php`, `scripts/sync-snippets.php`, `scripts/snippet-check.php` y `scripts/lib/snippet-sync.php`; sus relevos son `make bundle`, `make sync-snippets` y `make check-snippets`.
+- PHP 8.3 pasa a ser el mínimo: el que exige el kit y el del entorno de desarrollo y el CI.
+- El CI llama al workflow del kit y añade las comprobaciones propias; Plugin Check se publica después y el job `summary` resume lo obligatorio. Codecov sigue siendo informativo.
+- Las skills de terceros se sincronizan desde el kit con Composer; se retira `wp-project-triage` y el workflow que las actualizaba por su cuenta. Ya no se ejecuta `gh skill update --all` sobre ellas.
+- El bundle cambia tres cosas: la descripción de la cabecera dice `make bundle`, desaparece una línea en blanco antes de la guarda y se quitan los espacios al final de línea. Nombre, ámbito, prioridad y comportamiento no cambian.
+
 ## [0.0.9] — 2026-12-03
 
 ### Cambiado

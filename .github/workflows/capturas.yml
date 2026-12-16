@@ -15,6 +15,11 @@
 # un comentario tiene un tope de 65 KB y una captura pesa más que eso. Ser
 # público ahorra la autenticación de los enlaces, pero no el sitio donde
 # dejarlos: una rama es lo más simple que renderiza dentro del PR.
+#
+# **Dos jobs, y no uno.** Capturar no necesita escribir en el repositorio, y
+# publicar sí. Los permisos son del job, no del paso, así que el token de
+# escritura solo existe en el segundo, que no ejecuta código del PR: recibe las
+# capturas ya hechas por artefacto.
 
 name: Capturas
 
@@ -31,32 +36,59 @@ concurrency:
   group: capturas-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   capturas:
     runs-on: ${{ vars.USE_SELFHOSTED_RUNNER == 'true' && !github.event.pull_request.head.repo.fork && 'self-hosted' || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    # El mismo grupo que usa CI para wp-env: en un runner propio comparten
+    # contenedores y los puertos fijos, y dos ejecuciones a la vez se pisan. En
+    # los de GitHub el grupo es único por ejecución y no espera a nadie.
+    concurrency:
+      group: wp-env-${{ github.repository }}-${{ vars.USE_SELFHOSTED_RUNNER == 'true' && !github.event.pull_request.head.repo.fork && 'shared' || github.run_id }}
+      cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
 
       - name: Install npm dependencies
         run: npm install
 
-      # PHP solo hace falta para `make bundle` dentro de la provisión.
+      # PHP hace falta para `make bundle` y para `snippet-app`, que la provisión
+      # usa: el kit llega por Composer.
       - name: Preparar PHP (runners de GitHub)
         if: runner.environment == 'github-hosted'
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
+          tools: composer:v2
           coverage: none
+
+      - name: Comprobar PHP y Composer (runner propio)
+        if: runner.environment != 'github-hosted'
+        run: |
+          php -v | head -1
+          if ! command -v composer > /dev/null; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            curl -fsSo "$RUNNER_TEMP/composer-setup.php" https://getcomposer.org/installer
+            [ "$(php -r "echo hash_file('sha384', getenv('RUNNER_TEMP') . '/composer-setup.php');")" = "$(curl -fsS https://composer.github.io/installer.sig)" ] || { echo "::error::El instalador de Composer no coincide con su firma."; exit 1; }
+            php "$RUNNER_TEMP/composer-setup.php" --install-dir="$RUNNER_TEMP/bin" --filename=composer --quiet
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Install Composer dependencies
+        env:
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
+        run: composer install --prefer-dist --no-progress
 
       # Docker Hub o wordpress.org fallan a veces al descargar: tres intentos.
       - name: Start wp-env
@@ -72,19 +104,18 @@ jobs:
       - name: Provision environment
         run: make provision
 
-      - name: Install Chromium
-        run: |
-          if [ "${RUNNER_ENVIRONMENT}" = "github-hosted" ]; then
-            npx playwright install --with-deps chromium
-          else
-            npx playwright install chromium
-          fi
+      - name: Install Chromium (runners de GitHub)
+        if: runner.environment == 'github-hosted'
+        run: npx playwright install --with-deps chromium
 
-      # Si un perfil ve un centro ajeno, el guion falla; la galería se publica
-      # igual, con esa captura marcada, y el job queda en rojo al final.
+      - name: Install Chromium (runner propio)
+        if: runner.environment != 'github-hosted'
+        run: npx playwright install chromium
+
+      # Si un perfil ve un centro ajeno, el guion falla y este job queda en
+      # rojo: no es una captura que salga mal, es una fuga de datos. La galería
+      # se publica igual, con esa captura marcada.
       - name: Capturar las pantallas
-        id: capturas
-        continue-on-error: true
         run: node scripts/capturas.mjs
 
       # A 256 colores una captura de interfaz no se distingue y pesa la mitad.
@@ -102,16 +133,48 @@ jobs:
 
       - name: Guardar el informe como artefacto
         if: ${{ !cancelled() && hashFiles('capturas/index.json') != '' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: capturas
           path: capturas/
           retention-days: 30
 
+      # En un runner propio los contenedores se quedarían corriendo entre
+      # ejecuciones, ocupando los puertos y arrastrando la base de datos de la
+      # anterior. Con `always()` también se limpia cuando el job falla, que es
+      # cuando más falta hace.
+      - name: Parar wp-env
+        if: always()
+        run: npx wp-env stop || true
+
+  publicar:
+    name: Publicar la galería
+    needs: [capturas]
+    # Corre también cuando las capturas fallan: la galería se publica con las
+    # que hayan salido, marcadas, y el workflow sigue en rojo por el job
+    # anterior. Un fork nunca llegó a publicar.
+    if: ${{ always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork }}
+    runs-on: ${{ vars.USE_SELFHOSTED_RUNNER == 'true' && 'self-hosted' || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Recuperar las capturas
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: capturas
+          path: capturas
+
       # Con el guion compartido con `limpiar-capturas.yml`: un commit huérfano
       # por publicación en la rama `capturas`, con reintentos.
       - name: Publicar las imágenes en la rama capturas
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork && hashFiles('capturas/index.json') != '' }}
+        if: ${{ hashFiles('capturas/index.json') != '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
@@ -119,8 +182,8 @@ jobs:
         run: scripts/galeria-capturas.sh publish "${PR}" "${SHA}" capturas
 
       - name: Poner la galería en el texto del PR
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork && hashFiles('capturas/index.json') != '' }}
-        uses: actions/github-script@v9
+        if: ${{ hashFiles('capturas/index.json') != '' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
             const fs = require('fs');
@@ -196,17 +259,3 @@ jobs:
                 owner: context.repo.owner, repo: context.repo.repo, pull_number: pr, body: nuevoTexto,
               });
             }
-
-      - name: Fallar si algún perfil ve lo que no debe
-        if: ${{ steps.capturas.outcome == 'failure' }}
-        run: |
-          echo "Alguna captura ha fallado: mire las marcadas con ✗ en la galería o en el artefacto."
-          exit 1
-
-      # En un runner propio los contenedores se quedarían corriendo entre
-      # ejecuciones, ocupando los puertos y arrastrando la base de datos de la
-      # anterior. Con `always()` también se limpia cuando el job falla, que es
-      # cuando más falta hace.
-      - name: Parar wp-env
-        if: always()
-        run: npx wp-env stop || true

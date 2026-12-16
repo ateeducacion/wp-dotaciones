@@ -1,7 +1,7 @@
 <?php
 /**
  * Snippet Name: DOT — Consulta de dotaciones
- * Description: Consulta, por ámbitos de acceso, del material asignado a cada centro, sincronizada desde una hoja de cálculo. Código generado desde src/Dot — no editar a mano; ejecutar php build/pack-snippet.php.
+ * Description: Consulta, por ámbitos de acceso, del material asignado a cada centro, sincronizada desde una hoja de cálculo. Código generado desde src/Dot — no editar a mano; ejecutar make bundle.
  * Scope: global
  * Priority: 15
  *
@@ -25,7 +25,6 @@ namespace Dot\Domain;
 
 
 defined( 'ABSPATH' ) || exit;
-
 
 
 
@@ -1016,7 +1015,7 @@ final class CsvSource {
 
         $delimiter = self::delimiter( $contents );
         $grid      = array();
-        while ( false !== ( $row = fgetcsv( $handle, 0, $delimiter, '"', '' ) ) ) { 
+        while ( false !== ( $row = fgetcsv( $handle, 0, $delimiter, '"', '' ) ) ) {
             if ( count( $grid ) >= self::MAX_ROWS || count( $row ) > self::MAX_CELLS ) {
                 fclose( $handle );
                 throw new SyncException( 'El fichero tiene demasiadas filas o columnas para ser la hoja de dotaciones.' );
@@ -1445,7 +1444,7 @@ final class GoogleSheetsSource {
 
 
     private static function base64url( string $data ): string {
-        return rtrim( strtr( base64_encode( $data ), '+/', '-_' ), '=' ); 
+        return rtrim( strtr( base64_encode( $data ), '+/', '-_' ), '=' );
     }
 }
 }
@@ -2852,11 +2851,11 @@ final class Assets {
         if ( wp_style_is( self::HANDLE, 'enqueued' ) ) {
             return;
         }
-        wp_register_style( self::HANDLE, false, array(), null ); 
+        wp_register_style( self::HANDLE, false, array(), null );
         wp_enqueue_style( self::HANDLE );
         wp_add_inline_style( self::HANDLE, self::contents( 'css/dot-app.css' ) );
 
-        wp_register_script( self::HANDLE, false, array(), null, true ); 
+        wp_register_script( self::HANDLE, false, array(), null, true );
         wp_enqueue_script( self::HANDLE );
         wp_add_inline_script( self::HANDLE, self::contents( 'js/dot-app.js' ) );
     }
@@ -4880,12 +4879,12 @@ final class AdminPage {
         }
         $back = admin_url( 'tools.php?page=' . self::SLUG );
         echo '<div class="wrap"><h1>Dotaciones</h1><div class="dot-app dot-admin">';
-        echo SyncViews::panel( SyncPanel::model( $user_id, $back ), false ); 
+        echo SyncViews::panel( SyncPanel::model( $user_id, $back ), false );
         if ( Guard::can_manage( $user_id ) ) {
-            echo self::settings_form( $back ); 
+            echo self::settings_form( $back );
         }
         if ( Guard::can_manage_roster( $user_id ) ) {
-            echo self::roster_form( $back ); 
+            echo self::roster_form( $back );
         }
         echo '</div></div>';
     }

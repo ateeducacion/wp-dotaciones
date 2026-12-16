@@ -27,7 +27,7 @@ make bundle            # snippets/dot-dotaciones-app.bundle.php con la versión 
 make up
 make check             # lint, phpmd, check-public, check-provision, skills, Vitest y PHPUnit
 make check-plugin      # Plugin Check sin errores ni avisos
-make snippet-check     # los snippets sobreviven al guardado de Code Snippets
+make check-snippets     # los snippets sobreviven al guardado de Code Snippets
 make capturas          # cada perfil ve solo lo suyo (falla si no)
 make release           # etiqueta y release, con el bundle regenerado
 ```
