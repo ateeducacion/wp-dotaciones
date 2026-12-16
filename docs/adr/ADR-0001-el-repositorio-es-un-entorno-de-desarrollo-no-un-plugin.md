@@ -87,5 +87,5 @@ desarrollo.
 
 ### Neutras
 
-- `make check-snippets` comprueba que el bundle sobrevive al guardado de Code
+- `make snippet-check` comprueba que el bundle sobrevive al guardado de Code
   Snippets, que el mu-plugin no prueba.
