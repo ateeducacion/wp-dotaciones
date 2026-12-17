@@ -13,9 +13,18 @@ name: Limpiar capturas
 # El nombre de aquí arriba lo mira `cancelar-al-cerrar.yml` para no cancelar
 # esta ejecución: los dos arrancan con el mismo cierre y en la misma rama, y
 # aquel barre lo que encuentre en marcha. Si se renombra, hay que cambiarlo allí.
+#
+# `pull_request_target` y no `pull_request`: con `pull_request`, GitHub ejecuta
+# la versión del workflow que trae el PR, y este job escribe en la rama
+# `capturas`. Así se ejecuta siempre la de la rama base, la revisada. No se
+# ejecuta código del PR: se hace `checkout` de la rama base y el guion es el
+# suyo. Un fork se salta, así que su token de escritura no se usa.
 
 on:
-  pull_request:
+  # zizmor: ignore[dangerous-triggers] -- pull_request_target ejecuta la versión
+  # de la rama base y aquí no se ejecuta código del PR: se hace checkout de la
+  # base y el guion es el suyo; los forks se saltan.
+  pull_request_target:
     types: [closed]
 
 # Escribe en la rama `capturas` y en ningún otro sitio.
