@@ -126,7 +126,7 @@ check-plugin: start-if-not-running bundle ## Pasa WordPress Plugin Check sobre e
 		--format=ctrf > "$$INFORME"; \
 	ESTADO=$$?; \
 	cat "$$INFORME"; \
-	sh scripts/check-plugin-report.sh "$$ESTADO" "$$INFORME"; \
+	php scripts/check-plugin-report.php "$$ESTADO" "$$INFORME"; \
 	VEREDICTO=$$?; \
 	rm -f "$$INFORME"; \
 	$(WP_ENV) run cli rm -rf wp-content/plugins/$(PLUGIN_CHECK_SLUG) > /dev/null 2>&1 || true; \
