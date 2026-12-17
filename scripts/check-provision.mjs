@@ -47,9 +47,9 @@ const STEPS = [
 	'language core',
 	'bundle',
 	'sync-snippets',
+	'check-shortcode.php',
 	'provision-roles.php',
 	'seed-demo.php',
-	'check-shortcode.php',
 ];
 
 /**

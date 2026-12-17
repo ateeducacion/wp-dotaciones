@@ -119,12 +119,13 @@ jobs:
           disable_search: true
           fail_ci_if_error: false
 
-  plugin-check:
-    name: Plugin Check
+  wp-env-checks:
+    name: Comprobaciones con wp-env
     # Después de `ci` a propósito: los dos usan wp-env con los puertos fijos de
     # snippet-app.json, y en un runner propio dos jobs a la vez se pisarían. El
     # grupo es el mismo que el de `ci` para que tampoco coincidan dos
-    # ejecuciones distintas.
+    # ejecuciones distintas. Aquí corre Plugin Check y la comprobación
+    # funcional de ámbitos de las capturas, en el mismo entorno.
     needs: [ci]
     concurrency:
       group: wp-env-${{ github.repository }}-${{ vars.USE_SELFHOSTED_RUNNER == 'true' && !github.event.pull_request.head.repo.fork && 'shared' || github.run_id }}
@@ -170,6 +171,13 @@ jobs:
         run: make up
       - name: WordPress Plugin Check
         run: make check-plugin
+      # La comprobación de ámbitos de las capturas es funcional, no estética:
+      # si un perfil ve un centro ajeno, esto falla. Reutiliza el wp-env que
+      # acaba de arrancar Plugin Check.
+      - name: Comprobar ámbitos por perfil
+        run: make check-scope
+        env:
+          PLAYWRIGHT_INSTALL: ${{ runner.environment == 'github-hosted' && 'npx playwright install --with-deps chromium' || 'npx playwright install chromium' }}
       - name: Parar wp-env
         if: always()
         run: make down || true
@@ -218,7 +226,7 @@ jobs:
   summary:
     name: summary
     if: always()
-    needs: [ci, checks, plugin-check, codecov]
+    needs: [ci, checks, wp-env-checks, codecov]
     runs-on: ${{ vars.USE_SELFHOSTED_RUNNER == 'true' && !github.event.pull_request.head.repo.fork && 'self-hosted' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions: {}
@@ -227,7 +235,7 @@ jobs:
         env:
           CI: ${{ needs.ci.result }}
           CHECKS: ${{ needs.checks.result }}
-          PLUGIN: ${{ needs.plugin-check.result }}
+          WPENV: ${{ needs.wp-env-checks.result }}
           CODECOV: ${{ needs.codecov.result }}
         run: |
           {
@@ -235,9 +243,9 @@ jobs:
             echo '|---|---|'
             echo "| ci | $CI |"
             echo "| Comprobaciones propias | $CHECKS |"
-            echo "| Plugin Check | $PLUGIN |"
+            echo "| Comprobaciones con wp-env (Plugin Check y ámbitos) | $WPENV |"
             echo "| Cobertura a Codecov (informativo) | $CODECOV |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for result in "$CI" "$CHECKS" "$PLUGIN"; do
+          for result in "$CI" "$CHECKS" "$WPENV"; do
             [ "$result" = success ] || exit 1
           done

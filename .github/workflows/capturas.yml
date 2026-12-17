@@ -1,7 +1,7 @@
-# Recorre las pantallas con `make capturas` en cada push del PR y deja la
-# galería **en la descripción del PR**, entre marcadores: ahí es donde se lee el
-# PR, y no empuja la conversación hacia abajo con un comentario nuevo por
-# empujón.
+# Recorre las pantallas con `make capturas` en cada push del PR y guarda las
+# capturas como artefacto. La galería la publica `capturas-publicar.yml` en la
+# descripción del PR, entre marcadores: ahí es donde se lee el PR, y no empuja
+# la conversación hacia abajo con un comentario nuevo por empujón.
 #
 # **Dónde viven las imágenes.** En ningún sitio del repositorio: no se
 # commitean con el código. Van a una rama `capturas`, con un directorio por PR
@@ -16,10 +16,14 @@
 # público ahorra la autenticación de los enlaces, pero no el sitio donde
 # dejarlos: una rama es lo más simple que renderiza dentro del PR.
 #
-# **Dos jobs, y no uno.** Capturar no necesita escribir en el repositorio, y
-# publicar sí. Los permisos son del job, no del paso, así que el token de
-# escritura solo existe en el segundo, que no ejecuta código del PR: recibe las
-# capturas ya hechas por artefacto.
+# **La publicación va en otro workflow, y por una razón de confianza.** Este
+# ejecuta código del PR (las dependencias que instala, la provisión del
+# aplicativo) y por eso solo tiene permisos de lectura. La publicación la hace
+# `capturas-publicar.yml` con `workflow_run`: para ese evento GitHub ejecuta la
+# versión del workflow que está en la rama por defecto, no la del PR, así que el
+# token de escritura nunca convive con código que el PR pueda cambiar. Lo único
+# que cruza la frontera es el artefacto, y allí se valida como dato antes de
+# publicarlo: rutas, estructura, PNG de verdad, sin enlaces ni ficheros de más.
 
 name: Capturas
 
@@ -61,7 +65,7 @@ jobs:
           node-version-file: '.nvmrc'
 
       - name: Install npm dependencies
-        run: npm install
+        run: npm ci
 
       # PHP hace falta para `make bundle` y para `snippet-app`, que la provisión
       # usa: el kit llega por Composer.
@@ -94,7 +98,7 @@ jobs:
       - name: Start wp-env
         run: |
           for intento in 1 2 3; do
-            npx wp-env start --update && exit 0
+            npx @wordpress/env start --update && exit 0
             echo "wp-env no arrancó (intento ${intento}); se reintenta en 20 s."
             sleep 20
           done
@@ -145,117 +149,5 @@ jobs:
       # cuando más falta hace.
       - name: Parar wp-env
         if: always()
-        run: npx wp-env stop || true
+        run: npx @wordpress/env stop || true
 
-  publicar:
-    name: Publicar la galería
-    needs: [capturas]
-    # Corre también cuando las capturas fallan: la galería se publica con las
-    # que hayan salido, marcadas, y el workflow sigue en rojo por el job
-    # anterior. Un fork nunca llegó a publicar.
-    if: ${{ always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork }}
-    runs-on: ${{ vars.USE_SELFHOSTED_RUNNER == 'true' && 'self-hosted' || 'ubuntu-latest' }}
-    timeout-minutes: 10
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Recuperar las capturas
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        continue-on-error: true
-        with:
-          name: capturas
-          path: capturas
-
-      # Con el guion compartido con `limpiar-capturas.yml`: un commit huérfano
-      # por publicación en la rama `capturas`, con reintentos.
-      - name: Publicar las imágenes en la rama capturas
-        if: ${{ hashFiles('capturas/index.json') != '' }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: scripts/galeria-capturas.sh publish "${PR}" "${SHA}" capturas
-
-      - name: Poner la galería en el texto del PR
-        if: ${{ hashFiles('capturas/index.json') != '' }}
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-        with:
-          script: |
-            const fs = require('fs');
-            const marker = '<!-- dot-capturas:inicio -->';
-            const fin = '<!-- dot-capturas:fin -->';
-            const pr = context.payload.pull_request.number;
-            const sha = context.payload.pull_request.head.sha.slice(0, 7);
-            const shots = JSON.parse(fs.readFileSync('capturas/index.json', 'utf8'));
-            const base = `https://raw.githubusercontent.com/${context.repo.owner}/${context.repo.repo}/capturas/pr-${pr}/`;
-
-            // Una escena puede tener las dos pantallas: se juntan bajo un
-            // mismo desplegable, el ordenador arriba y el móvil debajo.
-            const image = (s) => {
-              const url = `${base}${s.img}`;
-              const width = s.screen === 'mobile' ? 240 : 760;
-              const warning = s.ok ? '' : `> ✗ **${s.error}**\n\n`;
-              return `${warning}<a href="${url}"><img src="${url}" width="${width}"></a>`;
-            };
-
-            const scenes = new Map();
-            for (const s of shots) {
-              const key = `${s.chapter}|${s.title}`;
-              if (!scenes.has(key)) scenes.set(key, { ...s, shots: [] });
-              scenes.get(key).shots.push(s);
-            }
-
-            let gallery = '';
-            let chapter = '';
-            for (const scene of scenes.values()) {
-              if (scene.chapter !== chapter) {
-                chapter = scene.chapter;
-                gallery += `\n### ${chapter}\n`;
-              }
-              const broken = scene.shots.some((s) => !s.ok);
-              const imgs = scene.shots
-                .map((s) => `**${s.screen === 'mobile' ? 'Móvil' : 'Ordenador'}**\n\n${image(s)}`)
-                .join('\n\n');
-              gallery += `\n<details${broken ? ' open' : ''}><summary><b>${scene.title}</b> — ${scene.note}</summary>\n\n${imgs}\n\n</details>\n`;
-            }
-
-            const failed = shots.filter((s) => !s.ok).length;
-            const ejecucion = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const body = [
-              `## Capturas — \`${sha}\``,
-              '',
-              `${shots.length} capturas de ${scenes.size} pantallas; ${failed ? `**${failed} sin completar** (abiertas abajo)` : 'todas completadas'}. ` +
-                `El informe HTML está en el artefacto \`capturas\` de [esta ejecución](${ejecucion}).`,
-              gallery,
-            ].join('\n');
-
-            // Va en la descripción del PR, entre marcadores, y no en un
-            // comentario: así la galería está donde se lee el PR y no empuja
-            // la conversación hacia abajo en cada empujón.
-            //
-            // El texto se relee **justo antes** de escribirlo, y no se
-            // reaprovecha el que traía el evento del webhook: entre que el job empezó y
-            // acabó han pasado minutos, y la acción del Playground escribe en
-            // esa misma descripción —en su propio bloque de marcadores—. Sin
-            // releer, este paso se llevaría por delante lo que ella hubiera
-            // puesto.
-            const { data: actual } = await github.rest.pulls.get({
-              owner: context.repo.owner, repo: context.repo.repo, pull_number: pr,
-            });
-            const anterior = actual.body || '';
-            const bloque = `${marker}\n${body}\n${fin}`;
-            const entre = new RegExp(`${marker}[\\s\\S]*?${fin}`);
-            const nuevoTexto = entre.test(anterior)
-              ? anterior.replace(entre, bloque)
-              : `${anterior.trimEnd()}\n\n${bloque}\n`;
-
-            if (nuevoTexto !== anterior) {
-              await github.rest.pulls.update({
-                owner: context.repo.owner, repo: context.repo.repo, pull_number: pr, body: nuevoTexto,
-              });
-            }

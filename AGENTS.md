@@ -88,6 +88,7 @@ Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 | Cambio en `assets/js/` | `make test-js` |
 | Cobertura | `make coverage` (reinicia wp-env con Xdebug) |
 | Ver cada perfil en el navegador | `make capturas` (falla si alguien ve un centro ajeno) |
+| Comprobar los ámbitos sin guardar capturas | `make check-scope` (lo corre el CI obligatorio en el job de wp-env) |
 | Entorno raro | `make clean` |
 | Empezar de cero | `make destroy && make up` |
 | Probar sin Docker | `make playground` |
@@ -155,13 +156,17 @@ pase.
   por SHA; el workflow común del kit, por la etiqueta de su versión. Ningún
   workflow despliega. `ci.yml` llama al CI del kit y añade las comprobaciones
   propias (skills, provisión, privacidad, JSON, tests JS, veredicto de Plugin
-  Check), Plugin Check sobre wp-env, la subida informativa a Codecov y un job
-  `summary` que lo resume. En cada PR, `playground-preview.yml` deja el enlace
-  para probarlo en Playground y `capturas.yml` pone la galería de
-  `make capturas` en su descripción (rama `capturas`, con
-  `scripts/galeria-capturas.sh`); `limpiar-capturas.yml` la retira al cerrarlo.
-  Los jobs que arrancan wp-env comparten grupo de concurrencia en un runner
-  propio, donde los puertos son fijos.
+  Check), un job con wp-env (Plugin Check y la comprobación funcional de ámbitos
+  de `make check-scope`), la subida informativa a Codecov y un job `summary`
+  que lo resume. En cada PR, `playground-preview.yml` deja el enlace para
+  probarlo en Playground; `capturas.yml` captura con permisos de lectura y
+  publica el artefacto, y `capturas-publicar.yml` pone la galería en la
+  descripción del PR (rama `capturas`, con `scripts/galeria-capturas.sh`). La
+  publicación corre en un workflow disparado por `workflow_run`, cuya
+  definición sale de la rama por defecto y no del PR: el token de escritura no
+  convive con el código del PR. `limpiar-capturas.yml` retira la galería al
+  cerrarlo. Los jobs que arrancan wp-env comparten grupo de concurrencia en un
+  runner propio, donde los puertos son fijos.
 - **Scripts de `scripts/`:** idempotentes, sin `WP_CLI`, y lanzan
   `RuntimeException` cuando algo falla.
 

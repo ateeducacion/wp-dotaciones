@@ -1,0 +1,200 @@
+# Publica la galería de capturas de un PR en su descripción, en un workflow
+# aparte y con `workflow_run` a propósito.
+#
+# El workflow «Capturas» ejecuta código del PR (las dependencias que instala,
+# la provisión del aplicativo) y por eso solo tiene permisos de lectura. Los
+# permisos son del workflow entero, y su definición también la puede cambiar el
+# PR: si la publicación viviera en él, el token de escritura acabaría en manos
+# del código del PR.
+#
+# `workflow_run` se dispara cuando «Capturas» termina, y GitHub ejecuta este
+# fichero tal como está en la rama por defecto, no como lo deja el PR. Aquí no
+# se ejecuta nada del PR: se descarga su artefacto y se trata como dato, con
+# `scripts/check-capturas-artifact.mjs` antes de publicar. El token de escritura
+# solo existe en este contexto de confianza.
+#
+# Es la aproximación más simple que da una frontera real. `pull_request_target`
+# también ejecutaría la versión de la rama base, pero descargar el artefacto de
+# otra ejecución es más rebuscado y mezclar eventos en un mismo fichero invita a
+# acabar ejecutando código del PR con el token de escritura.
+
+name: Publicar capturas
+
+on:
+  # zizmor: ignore[dangerous-triggers] -- Es la frontera de confianza a
+  # propósito: workflow_run ejecuta SIEMPRE la versión de la rama por defecto,
+  # no la del PR, y aquí no se ejecuta código del PR; su artefacto se valida
+  # como dato. La alternativa, publicar desde el workflow del PR, sí daría el
+  # token de escritura al código del PR.
+  workflow_run:
+    workflows: ["Capturas"]
+    types: [completed]
+
+permissions: {}
+
+# Por PR cuando se conoce, para que una ejecución vieja no pise la galería de
+# una nueva; por ejecución si no.
+concurrency:
+  group: capturas-publicar-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.id }}
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    name: Publicar la galería
+    # Un PR de un fork nunca llegó a publicar galería. Una ejecución cancelada
+    # no tiene nada que enseñar, y el evento tiene que ser el de un PR.
+    if: >-
+      ${{ github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.conclusion != 'cancelled'
+      && github.event.workflow_run.head_repository.full_name == github.repository }}
+    # Dónde corre lo decide la variable USE_SELFHOSTED_RUNNER del repositorio,
+    # como en los demás workflows.
+    runs-on: ${{ vars.USE_SELFHOSTED_RUNNER == 'true' && 'self-hosted' || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      actions: read # descargar el artefacto de la ejecución que terminó
+      contents: write # la rama capturas
+      pull-requests: write # la descripción del PR
+    steps:
+      # Rama por defecto: el guion de publicación que se ejecuta es el revisado
+      # y mezclado, nunca el del PR.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Recuperar las capturas
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: capturas
+          path: capturas-entrega
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # El artefacto lo ha producido código del PR: se valida como dato y solo
+      # lo que pasa la validación llega a capturas/.
+      - name: Validar el artefacto
+        run: node scripts/check-capturas-artifact.mjs capturas-entrega capturas
+
+      # El número de PR no se da por supuesto desde el evento: se busca por la
+      # rama y se exige que la cabeza del PR sea la que se capturó. Si ya hay
+      # una ejecución nueva, esta no publica nada.
+      - name: Localizar el PR
+        id: pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const { data } = await github.rest.pulls.list({
+              owner: context.repo.owner, repo: context.repo.repo, state: 'open',
+              head: `${context.repo.owner}:${run.head_branch}`, per_page: 1,
+            });
+            if (!data.length) {
+              core.notice(`No hay un PR abierto para ${run.head_branch}: no se publica nada.`);
+              return;
+            }
+            if (data[0].head.sha !== run.head_sha) {
+              core.notice(`El PR #${data[0].number} ya tiene otra cabeza: la captura ${run.head_sha.slice(0, 7)} está vieja.`);
+              return;
+            }
+            core.setOutput('number', data[0].number);
+
+      # Con el guion compartido con `limpiar-capturas.yml`: un commit huérfano
+      # por publicación en la rama `capturas`, con reintentos.
+      - name: Publicar las imágenes en la rama capturas
+        if: ${{ steps.pr.outputs.number != '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ steps.pr.outputs.number }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: scripts/galeria-capturas.sh publish "${PR}" "${SHA}" capturas
+
+      - name: Poner la galería en el texto del PR
+        if: ${{ steps.pr.outputs.number != '' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          PR: ${{ steps.pr.outputs.number }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- dot-capturas:inicio -->';
+            const fin = '<!-- dot-capturas:fin -->';
+            const pr = Number(process.env.PR);
+            const sha = process.env.SHA.slice(0, 7);
+            const shots = JSON.parse(fs.readFileSync('capturas/index.json', 'utf8'));
+            const base = `https://raw.githubusercontent.com/${context.repo.owner}/${context.repo.repo}/capturas/pr-${pr}/`;
+
+            // Lo que viene del artefacto es dato, no texto de confianza: se
+            // escapa antes de meterlo en la descripción del PR.
+            const esc = (s) => String(s)
+              .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+            // Una escena puede tener las dos pantallas: se juntan bajo un
+            // mismo desplegable, el ordenador arriba y el móvil debajo.
+            const image = (s) => {
+              const url = `${base}${s.img}`;
+              const width = s.screen === 'mobile' ? 240 : 760;
+              const warning = s.ok ? '' : `> ✗ **${esc(s.error)}**\n\n`;
+              return `${warning}<a href="${url}"><img src="${url}" width="${width}"></a>`;
+            };
+
+            const scenes = new Map();
+            for (const s of shots) {
+              const key = `${s.chapter}|${s.title}`;
+              if (!scenes.has(key)) scenes.set(key, { ...s, shots: [] });
+              scenes.get(key).shots.push(s);
+            }
+
+            let gallery = '';
+            let chapter = '';
+            for (const scene of scenes.values()) {
+              if (scene.chapter !== chapter) {
+                chapter = scene.chapter;
+                gallery += `\n### ${esc(chapter)}\n`;
+              }
+              const broken = scene.shots.some((s) => !s.ok);
+              const imgs = scene.shots
+                .map((s) => `**${s.screen === 'mobile' ? 'Móvil' : 'Ordenador'}**\n\n${image(s)}`)
+                .join('\n\n');
+              gallery += `\n<details${broken ? ' open' : ''}><summary><b>${esc(scene.title)}</b> — ${esc(scene.note)}</summary>\n\n${imgs}\n\n</details>\n`;
+            }
+
+            const failed = shots.filter((s) => !s.ok).length;
+            const ejecucion = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              `## Capturas — \`${sha}\``,
+              '',
+              `${shots.length} capturas de ${scenes.size} pantallas; ${failed ? `**${failed} sin completar** (abiertas abajo)` : 'todas completadas'}. ` +
+                `El informe HTML está en el artefacto \`capturas\` de [esta ejecución](${ejecucion}).`,
+              gallery,
+            ].join('\n');
+
+            // Va en la descripción del PR, entre marcadores, y no en un
+            // comentario: así la galería está donde se lee el PR y no empuja
+            // la conversación hacia abajo en cada empujón.
+            //
+            // El texto se relee **justo antes** de escribirlo, y no se
+            // reaprovecha el que traía el evento del webhook: entre que el job
+            // empezó y acabó han pasado minutos, y la acción del Playground
+            // escribe en esa misma descripción —en su propio bloque de
+            // marcadores—. Sin releer, este paso se llevaría por delante lo
+            // que ella hubiera puesto.
+            const { data: actual } = await github.rest.pulls.get({
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: pr,
+            });
+            if (actual.head.sha !== process.env.SHA) {
+              core.notice(`El PR #${pr} ya tiene otra cabeza: no se toca su galería.`);
+              return;
+            }
+            const anterior = actual.body || '';
+            const bloque = `${marker}\n${body}\n${fin}`;
+            const entre = new RegExp(`${marker}[\\s\\S]*?${fin}`);
+            const nuevoTexto = entre.test(anterior)
+              ? anterior.replace(entre, bloque)
+              : `${anterior.trimEnd()}\n\n${bloque}\n`;
+
+            if (nuevoTexto !== anterior) {
+              await github.rest.pulls.update({
+                owner: context.repo.owner, repo: context.repo.repo, pull_number: pr, body: nuevoTexto,
+              });
+            }

@@ -24,6 +24,8 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     groups:
       # vite, vitest y sus plugins van juntos: un PR por cada uno deja el
       # árbol con versiones que no se esperan entre sí.

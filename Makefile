@@ -73,6 +73,15 @@ capturas: start-if-not-running ## Capturas de escritorio y móvil con cada perfi
 	npx playwright install chromium > /dev/null
 	node scripts/capturas.mjs
 
+# La misma recorrida sin guardar imágenes: comprueba que ningún perfil ve un
+# centro fuera de su ámbito (ni por la URL), que es lo que hace condicional la
+# captura. Corre en el job obligatorio que ya tiene wp-env arrancado.
+PLAYWRIGHT_INSTALL ?= npx playwright install chromium
+
+check-scope: start-if-not-running ## Comprueba los ámbitos de cada perfil sin guardar capturas (Playwright)
+	$(PLAYWRIGHT_INSTALL) > /dev/null
+	ONLY_CHECK=1 node scripts/capturas.mjs
+
 # ─── Plugin Check ─────────────────────────────────────────────────────────────
 #
 # Plugin Check son las comprobaciones con las que WordPress.org revisa un
@@ -93,9 +102,11 @@ capturas: start-if-not-running ## Capturas de escritorio y móvil con cada perfi
 #
 # **Los avisos también tumban.** No se pasa `--ignore-warnings`: con esas dos
 # exclusiones el código sale a cero avisos, así que tragárselos solo serviría
-# para que el primero que aparezca no lo vea nadie. El veredicto del informe lo
+# para que el primero que aparezca no lo vea nadie. El informe se pide en CTRF
+# (JSON), que se lee sin depender del texto ni del idioma, y su veredicto lo
 # decide scripts/check-plugin-report.sh, que también falla si el comando o el
-# informe fallan.
+# informe fallan. Solo se guarda la salida estándar: los mensajes de wp-env van
+# a stderr y no contaminan el JSON.
 
 PLUGIN_CHECK_SLUG = dot-dotaciones
 PLUGIN_CHECK_DIR = .dot-plugin-check
@@ -112,7 +123,7 @@ check-plugin: start-if-not-running bundle ## Pasa WordPress Plugin Check sobre e
 	@INFORME=$$(mktemp); \
 	$(WP_ENV) run cli wp plugin check $(PLUGIN_CHECK_SLUG) \
 		--exclude-checks=plugin_readme,offloading_files \
-		--color > "$$INFORME" 2>&1; \
+		--format=ctrf > "$$INFORME"; \
 	ESTADO=$$?; \
 	cat "$$INFORME"; \
 	sh scripts/check-plugin-report.sh "$$ESTADO" "$$INFORME"; \

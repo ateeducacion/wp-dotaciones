@@ -41,9 +41,9 @@
 		"tests_port": 8599
 	},
 	"provision": [
+		"scripts/check-shortcode.php",
 		"scripts/provision-roles.php",
-		"scripts/seed-demo.php",
-		"scripts/check-shortcode.php"
+		"scripts/seed-demo.php"
 	],
 	"check": {
 		"classes": [

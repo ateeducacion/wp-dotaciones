@@ -43,6 +43,9 @@ const PROFILES = [
 const TAB_NAMES = { sincronizacion: 'Sincronización' };
 
 const only = process.env.ONLY;
+// Modo sin capturas: recorre y comprueba lo mismo, pero no escribe imágenes.
+// Es la comprobación funcional de ámbitos que corre el CI obligatorio.
+const CHECK_ONLY = [ '1', 'true' ].includes( process.env.ONLY_CHECK );
 const sizes = Object.entries( SIZES ).filter( ( [ name ] ) => ! only || name === only );
 const shots = [];
 const failures = [];
@@ -84,7 +87,9 @@ async function check( page, profile, where ) {
 
 async function shot( page, { name, chapter, title, note, screen, error = '', fullPage = true } ) {
     const img = `${ screen }-${ name }.png`;
-    await page.screenshot( { path: join( IMG, img ), fullPage } );
+    if ( ! CHECK_ONLY ) {
+        await page.screenshot( { path: join( IMG, img ), fullPage } );
+    }
     shots.push( { chapter, title, note, screen, img: `img/${ img }`, ok: '' === error, error } );
 }
 
@@ -121,8 +126,10 @@ async function switchTour( browser, options ) {
     await context.close();
 }
 
-rmSync( OUT, { recursive: true, force: true } );
-mkdirSync( IMG, { recursive: true } );
+if ( ! CHECK_ONLY ) {
+    rmSync( OUT, { recursive: true, force: true } );
+    mkdirSync( IMG, { recursive: true } );
+}
 const browser = await chromium.launch();
 try {
     for ( const [ screen, options ] of sizes ) {
@@ -180,11 +187,14 @@ try {
     await browser.close();
 }
 
-writeFileSync( join( OUT, 'index.json' ), JSON.stringify( shots, null, 2 ) + '\n' );
-const items = shots.map( ( s ) => `<figure><figcaption>${ s.ok ? '' : '✗ ' }${ s.chapter } — ${ s.title } (${ s.screen })${ s.error ? `: ${ s.error }` : '' }</figcaption><img src="${ s.img }" alt="" loading="lazy"></figure>` ).join( '\n' );
-writeFileSync( join( OUT, 'informe.html' ), `<!doctype html><meta charset="utf-8"><title>Capturas — Consulta de dotaciones</title><style>body{font-family:sans-serif;margin:2rem}figure{display:inline-block;vertical-align:top;margin:0 1rem 2rem 0;max-width:640px}img{max-width:100%;border:1px solid #ccc}</style><h1>Capturas — Consulta de dotaciones</h1>${ items }\n` );
-
-console.log( `Capturas: ${ shots.length } en capturas/ (index.json e informe.html).` );
+if ( CHECK_ONLY ) {
+    console.log( `Ámbitos: ${ shots.length } pantallas comprobadas, en escritorio y móvil, con cada perfil.` );
+} else {
+    writeFileSync( join( OUT, 'index.json' ), JSON.stringify( shots, null, 2 ) + '\n' );
+    const items = shots.map( ( s ) => `<figure><figcaption>${ s.ok ? '' : '✗ ' }${ s.chapter } — ${ s.title } (${ s.screen })${ s.error ? `: ${ s.error }` : '' }</figcaption><img src="${ s.img }" alt="" loading="lazy"></figure>` ).join( '\n' );
+    writeFileSync( join( OUT, 'informe.html' ), `<!doctype html><meta charset="utf-8"><title>Capturas — Consulta de dotaciones</title><style>body{font-family:sans-serif;margin:2rem}figure{display:inline-block;vertical-align:top;margin:0 1rem 2rem 0;max-width:640px}img{max-width:100%;border:1px solid #ccc}</style><h1>Capturas — Consulta de dotaciones</h1>${ items }\n` );
+    console.log( `Capturas: ${ shots.length } en capturas/ (index.json e informe.html).` );
+}
 if ( failures.length ) {
     console.error( failures.map( ( f ) => `✗ ${ f }` ).join( '\n' ) );
     process.exit( 1 );
