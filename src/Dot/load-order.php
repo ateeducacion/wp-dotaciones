@@ -39,5 +39,6 @@ return array(
     'PublicFront/Screen.php',
     'Admin/AdminPage.php',
     'Admin/UserFields.php',
+    'Admin/Backup.php',
     'App.php',
 );

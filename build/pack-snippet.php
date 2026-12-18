@@ -77,7 +77,7 @@ foreach ( $order as $rel ) {
     if ( $rel === $order[0] ) {
         $code = preg_replace(
             '/^namespace [^;]+;/m',
-            "$0\n\n// La guarda de acceso directo va AQUÍ y no en la cabecera: antes de un\n// `namespace` no puede haber ninguna sentencia, y el bundle empieza por el\n// suyo. Code Snippets evalúa este código, no lo incluye, así que no hay\n// acceso directo que valga; va igual por si el fichero acaba servido.\ndefined( 'ABSPATH' ) || exit;\n\n// Code Snippets vuelve a evaluar un snippet activo al guardarlo: si el\n// bundle ya se cargó hay que salir, o el segundo eval() muere redeclarando\n// clases. Una constante y no class_exists(): las clases van cada una en su\n// propio class_exists(), y esta guarda es la que evita arrancar dos veces.\nif ( \\defined( 'DOT_BUNDLE_LOADED' ) ) {\n\treturn;\n}\n\\define( 'DOT_BUNDLE_LOADED', true );",
+            "$0\n\n// La guarda de acceso directo va AQUÍ y no en la cabecera: antes de un\n// `namespace` no puede haber ninguna sentencia, y el bundle empieza por el\n// suyo. Code Snippets evalúa este código, no lo incluye, así que no hay\n// acceso directo que valga; va igual por si el fichero acaba servido.\ndefined( 'ABSPATH' ) || exit;\n\n// Code Snippets vuelve a evaluar un snippet activo al guardarlo: si el\n// bundle ya se cargó hay que salir, o el segundo eval() muere redeclarando\n// clases. Una constante y no class_exists(): las clases van cada una en su\n// propio class_exists(), y esta guarda es la que evita arrancar dos veces.\nif ( \\defined( 'DOT_BUNDLE_LOADED' ) ) {\n\treturn;\n}\n\\define( 'DOT_BUNDLE_LOADED', true );\n\\define( 'DOT_VERSION', '" . $dot_version[1] . "' );",
             (string) $code,
             1,
             $n

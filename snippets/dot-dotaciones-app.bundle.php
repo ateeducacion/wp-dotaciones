@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Dot
- * @version 0.0.9
+ * @version 0.0.10
  */
 
 // phpcs:disable
@@ -34,6 +34,7 @@ if ( \defined( 'DOT_BUNDLE_LOADED' ) ) {
 	return;
 }
 \define( 'DOT_BUNDLE_LOADED', true );
+\define( 'DOT_VERSION', '0.0.10' );
 
 
 
@@ -5140,12 +5141,113 @@ final class UserFields {
 
 
 
+namespace Dot\Admin;
+
+use Dot\Sync\Settings;
+
+
+
+
+
+
+
+
+if ( ! class_exists( 'Dot\Admin\Backup', false ) ) {
+final class Backup {
+
+    public const ROUTE_NAMESPACE = 'dot/v1';
+
+
+
+
+
+
+    public static function register(): void {
+        add_action( 'rest_api_init', array( self::class, 'routes' ) );
+    }
+
+
+
+
+
+
+    public static function routes(): void {
+        register_rest_route(
+            self::ROUTE_NAMESPACE,
+            '/backup',
+            array(
+                'methods'             => 'GET',
+                'callback'            => array( self::class, 'export' ),
+                'permission_callback' => static function () {
+                    return current_user_can( 'manage_options' );
+                },
+            )
+        );
+    }
+
+
+
+
+
+
+    public static function export(): \WP_REST_Response {
+        global $wpdb;
+
+        $options = array();
+
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT option_name, option_value FROM ' . $wpdb->options . ' WHERE option_name LIKE %s ORDER BY option_name', $wpdb->esc_like( 'dot_' ) . '%' ) );
+        foreach ( $rows as $row ) {
+
+            if ( 'dot_sync_lock' !== $row->option_name ) {
+                $options[ $row->option_name ] = maybe_unserialize( $row->option_value );
+            }
+        }
+
+
+        if ( ! empty( $options[ Settings::OPTION ]['credentials'] ) ) {
+            $options[ Settings::OPTION ]['credentials'] = 'omitida';
+        }
+
+
+
+        $user_options = array();
+
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT user_id, meta_key, meta_value FROM ' . $wpdb->usermeta . ' WHERE meta_key LIKE %s ORDER BY user_id, meta_key', $wpdb->esc_like( $wpdb->get_blog_prefix() . 'dot_' ) . '%' ) );
+        foreach ( $rows as $row ) {
+            $user_options[] = array(
+                'user_id' => (int) $row->user_id,
+                'key'     => $row->meta_key,
+                'value'   => maybe_unserialize( $row->meta_value ),
+            );
+        }
+
+        return new \WP_REST_Response(
+            array(
+                'version'      => \defined( 'DOT_VERSION' ) ? DOT_VERSION : 'dev',
+                'generated'    => gmdate( 'c' ),
+                'site'         => home_url( '/' ),
+                'options'      => $options,
+                'user_options' => $user_options,
+            )
+        );
+    }
+}
+}
+
+
+
+
+
+
+
+
 namespace Dot;
 
 use Dot\Access\Capabilities;
 use Dot\Access\CentreLock;
 use Dot\Access\Roster;
 use Dot\Admin\AdminPage;
+use Dot\Admin\Backup;
 use Dot\Admin\UserFields;
 use Dot\PublicFront\Page;
 use Dot\PublicFront\SyncActions;
@@ -5186,6 +5288,7 @@ final class App {
         SyncActions::register();
         AdminPage::register();
         UserFields::register();
+        Backup::register();
     }
 }
 }
