@@ -38,7 +38,7 @@ on:
 # publicación se protege con --force-with-lease y reintenta.
 concurrency:
   group: capturas-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ vars.USE_SELFHOSTED_RUNNER != 'true' || github.event.pull_request.head.repo.fork }}
 
 permissions: {}
 
@@ -96,6 +96,7 @@ jobs:
 
       # Docker Hub o wordpress.org fallan a veces al descargar: tres intentos.
       - name: Start wp-env
+        id: start
         run: |
           for intento in 1 2 3; do
             npx @wordpress/env start --update && exit 0
@@ -120,6 +121,7 @@ jobs:
       # rojo: no es una captura que salga mal, es una fuga de datos. La galería
       # se publica igual, con esa captura marcada.
       - name: Capturar las pantallas
+        id: capture
         run: node scripts/capturas.mjs
 
       # A 256 colores una captura de interfaz no se distingue y pesa la mitad.
@@ -136,11 +138,12 @@ jobs:
           echo "después: $(du -sh capturas/img | cut -f1)"
 
       - name: Guardar el informe como artefacto
-        if: ${{ !cancelled() && hashFiles('capturas/index.json') != '' }}
+        if: ${{ !cancelled() && (steps.capture.outcome == 'success' || steps.capture.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: capturas
           path: capturas/
+          if-no-files-found: error
           retention-days: 30
 
       # En un runner propio los contenedores se quedarían corriendo entre
@@ -148,6 +151,5 @@ jobs:
       # anterior. Con `always()` también se limpia cuando el job falla, que es
       # cuando más falta hace.
       - name: Parar wp-env
-        if: always()
-        run: npx @wordpress/env stop || true
-
+        if: always() && (steps.start.outcome == 'success' || steps.start.outcome == 'failure' || steps.start.outcome == 'cancelled')
+        run: npx @wordpress/env stop || echo '::warning::No se ha podido parar el entorno de capturas.'

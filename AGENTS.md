@@ -161,12 +161,12 @@ pase.
   que lo resume. En cada PR, `playground-preview.yml` deja el enlace para
   probarlo en Playground; `capturas.yml` captura con permisos de lectura y
   publica el artefacto, y `capturas-publicar.yml` pone la galería en la
-  descripción del PR (rama `capturas`, con `scripts/galeria-capturas.sh`). La
-  publicación corre en un workflow disparado por `workflow_run`, cuya
-  definición sale de la rama por defecto y no del PR: el token de escritura no
-  convive con el código del PR. `limpiar-capturas.yml` retira la galería al
-  cerrarlo. Los jobs que arrancan wp-env comparten grupo de concurrencia en un
-  runner propio, donde los puertos son fijos.
+  descripción del PR. La publicación (`workflow_run`) y la limpieza al cerrar
+  (`limpiar-capturas.yml`) siempre usan runners aislados de GitHub y código de
+  la rama por defecto (ADR-0020). La rama `capturas` solo recibe los PNG
+  validados. El HTML se consulta en el artefacto de la ejecución de captura.
+  Los jobs que arrancan wp-env comparten grupo de concurrencia en un runner
+  propio, donde los puertos son fijos.
 - **Scripts de `scripts/`:** idempotentes, sin `WP_CLI`, y lanzan
   `RuntimeException` cuando algo falla.
 

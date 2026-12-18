@@ -45,3 +45,4 @@ despliega y vive en `.local/`.
 | [ADR-0017](ADR-0017-mentorias-con-centros-asignados.md) | Las mentorías con centros asignados ven esos centros, no los de su CEP | Propuesta |
 | [ADR-0018](ADR-0018-los-responsables-mantienen-las-listas-de-altas.md) | Quien responde del programa mantiene las listas de mentorías y asesorías | Propuesta |
 | [ADR-0019](ADR-0019-el-andamiaje-de-desarrollo-viene-del-kit.md) | El andamiaje de desarrollo viene del kit wp-snippet-app-kit | Propuesta |
+| [ADR-0020](ADR-0020-publicar-las-capturas-en-un-runner-aislado.md) | Publicar y retirar las capturas en un runner aislado | Propuesta |

@@ -1,186 +1,99 @@
 #!/usr/bin/env node
-/*
- * Valida el artefacto de capturas antes de publicarlo.
- *
- * El artefacto lo produce un workflow que ejecuta código del PR, así que es
- * dato no fiable: aquí no se ejecuta nada de lo que trae, solo se lee. Se
- * comprueba su forma (index.json con las claves esperadas, imágenes PNG de
- * verdad), que no haya enlaces simbólicos ni ficheros de más, y que ninguna
- * ruta se salga del directorio. Lo validado se copia a un directorio limpio,
- * que es el único que la publicación toca.
- *
- * Uso: node scripts/check-capturas-artifact.mjs <artefacto> <salida>
- *
- * Node y sin dependencias, como el resto de las comprobaciones.
+/**
+ * Copy only validated gallery data to a new directory. No PR dependencies.
+ * Usage: node scripts/check-capturas-artifact.mjs <artifact> <output>
  */
-import { copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
+import { crc32 } from 'node:zlib';
 
-const MAX_INDICE = 1024 * 1024;
-const MAX_IMAGEN = 8 * 1024 * 1024;
+const MAX_INDEX = 1024 * 1024;
+const MAX_IMAGE = 8 * 1024 * 1024;
 const MAX_TOTAL = 100 * 1024 * 1024;
-const MAX_CAPTURAS = 200;
-const MAX_TEXTO = 400;
-const PNG = Buffer.from( [ 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a ] );
+const MAX_SHOTS = 200;
+const KEYS = [ 'chapter', 'error', 'img', 'note', 'ok', 'screen', 'title' ];
+const [ source, destination ] = process.argv.slice( 2 );
 
-const [ origen, destino ] = process.argv.slice( 2 );
-if ( ! origen || ! destino ) {
+if ( ! source || ! destination ) {
     console.error( 'Uso: node scripts/check-capturas-artifact.mjs <artefacto> <salida>' );
     process.exit( 2 );
 }
 
-/**
- * Para con un mensaje que dice qué no encaja.
- *
- * @param {string} mensaje The problem.
- * @return {never}
- */
-function fallo( mensaje ) {
-    console.error( `capturas: ${mensaje}` );
-    process.exit( 1 );
-}
+const root = resolve( source );
+const output = resolve( destination );
+assert( output !== root && ! output.startsWith( root + sep ) && ! root.startsWith( output + sep ), 'La salida y el artefacto deben estar separados.' );
+assert( lstatSync( root ).isDirectory() && lstatSync( join( root, 'img' ) ).isDirectory(), 'Se esperan directorios reales.' );
+const entries = readdirSync( root );
+assert( entries.every( name => [ 'index.json', 'img', 'informe.html' ].includes( name ) ), 'Archivo inesperado.' );
 
-/**
- * Si una ruta es un directorio real, sin enlaces.
- *
- * @param {string} ruta Path.
- * @return {boolean} Whether it is.
- */
-function esDirectorio( ruta ) {
-    try {
-        const estado = lstatSync( ruta );
-        return estado.isDirectory() && ! estado.isSymbolicLink();
-    } catch {
-        return false;
-    }
-}
-
-const raizOrigen = resolve( origen );
-const raizDestino = resolve( destino );
-if ( ! esDirectorio( raizOrigen ) ) {
-    fallo( `no existe el directorio del artefacto (${ origen })` );
-}
-if ( raizDestino === raizOrigen || raizDestino.startsWith( raizOrigen + sep ) || raizOrigen.startsWith( raizDestino + sep ) ) {
-    fallo( 'la salida no puede ser el artefacto ni estar dentro de él, ni al revés' );
-}
-
-// Recorre el artefacto sin seguir enlaces: solo ficheros regulares y
-// directorios reales, y una ruta relativa por cada uno.
-const ficheros = new Map();
 let total = 0;
-const pendientes = [ [ '', raizOrigen ] ];
-while ( pendientes.length ) {
-    const [ relativo, absoluto ] = pendientes.pop();
-    for ( const nombre of readdirSync( absoluto ) ) {
-        if ( '.' === nombre || '..' === nombre || /[\\/]/.test( nombre ) ) {
-            fallo( `nombre de fichero inesperado: ${ nombre }` );
-        }
-        const ruta = relativo ? `${ relativo }/${ nombre }` : nombre;
-        const completa = join( absoluto, nombre );
-        const estado = lstatSync( completa );
-        if ( estado.isSymbolicLink() ) {
-            fallo( `enlace simbólico: ${ ruta }` );
-        }
-        if ( estado.isDirectory() ) {
-            pendientes.push( [ ruta, completa ] );
-        } else if ( estado.isFile() ) {
-            total += estado.size;
-            if ( total > MAX_TOTAL ) {
-                fallo( 'el artefacto ocupa más de lo permitido' );
-            }
-            ficheros.set( ruta, { ruta: completa, tamano: estado.size } );
+
+/** Reject links, special files and oversized entries before reading bytes. */
+function checkFile( path, limit ) {
+    const stat = lstatSync( join( root, path ) );
+    total += stat.size;
+    assert( stat.isFile() && stat.nlink === 1 && stat.size <= limit && total <= MAX_TOTAL, 'Archivo no regular o demasiado grande.' );
+}
+
+/** Check PNG structure, dimensions and chunk CRCs without decoding pixels. */
+function checkPng( bytes ) {
+    assert( bytes.subarray( 0, 8 ).equals( Buffer.from( '89504e470d0a1a0a', 'hex' ) ), 'Firma PNG incorrecta.' );
+    let hasData = false;
+    for ( let pos = 8; pos + 12 <= bytes.length; ) {
+        const size = bytes.readUInt32BE( pos );
+        const end = pos + 8 + size;
+        assert( end + 4 <= bytes.length, 'Bloque PNG incompleto.' );
+        const type = bytes.toString( 'latin1', pos + 4, pos + 8 );
+        assert.match( type, /^[A-Za-z]{4}$/ );
+        assert.equal( crc32( bytes.subarray( pos + 4, end ) ), bytes.readUInt32BE( end ), 'CRC incorrecto.' );
+        if ( pos === 8 ) {
+            assert( type === 'IHDR' && size === 13, 'Cabecera PNG incorrecta.' );
+            const width = bytes.readUInt32BE( pos + 8 );
+            const height = bytes.readUInt32BE( pos + 12 );
+            assert( width && height && width <= 4096 && height <= 32768 && width * height <= 40000000, 'Dimensiones fuera de rango.' );
+        } else if ( type === 'IEND' ) {
+            assert( hasData && ! size && end + 4 === bytes.length, 'Fin del PNG incorrecto.' );
+            return;
         } else {
-            fallo( `no es un fichero ni un directorio: ${ ruta }` );
+            assert.notEqual( type, 'IHDR' );
+            if ( type === 'IDAT' && size ) {
+                hasData = true;
+            }
         }
+        pos = end + 4;
     }
+    throw new Error( 'PNG incompleto.' );
 }
 
-// Solo lo que el generador escribe: el índice, el informe local y las PNG.
-for ( const ruta of ficheros.keys() ) {
-    if ( 'index.json' === ruta || 'informe.html' === ruta || /^img\/[^/]+\.png$/.test( ruta ) ) {
-        continue;
-    }
-    fallo( `fichero inesperado en el artefacto: ${ ruta }` );
-}
+checkFile( 'informe.html', MAX_TOTAL );
+checkFile( 'index.json', MAX_INDEX );
+const shots = JSON.parse( new TextDecoder( 'utf-8', { fatal: true } ).decode( readFileSync( join( root, 'index.json' ) ) ) );
+assert( Array.isArray( shots ) && shots.length && shots.length <= MAX_SHOTS, 'Número de capturas incorrecto.' );
 
-const indice = ficheros.get( 'index.json' );
-if ( ! indice ) {
-    fallo( 'falta index.json' );
+const images = new Map();
+for ( const shot of shots ) {
+    assert.deepEqual( Object.keys( shot ).sort(), KEYS, 'Campos de la captura incorrectos.' );
+    for ( const key of [ 'chapter', 'title', 'note', 'error' ] ) {
+        const value = shot[ key ];
+        assert( typeof value === 'string' && value.length <= 400 && ! /[\p{C}\p{Zl}\p{Zp}<>]/u.test( value ), 'Texto no válido.' );
+    }
+    assert( shot.chapter.trim() && shot.title.trim() && [ 'mobile', 'desktop' ].includes( shot.screen ), 'Pantalla no válida.' );
+    assert( typeof shot.ok === 'boolean' && shot.ok === ( shot.error === '' ), 'Estado de captura incoherente.' );
+    assert( typeof shot.img === 'string' && /^img\/[a-z0-9][a-z0-9._-]*\.png$/.test( shot.img ) && ! shot.img.includes( '..' ), 'Ruta de imagen no válida.' );
+    assert( ! images.has( shot.img ), 'Imagen duplicada.' );
+    checkFile( shot.img, MAX_IMAGE );
+    const bytes = readFileSync( join( root, shot.img ) );
+    checkPng( bytes );
+    images.set( shot.img, bytes );
 }
-if ( indice.tamano > MAX_INDICE ) {
-    fallo( 'index.json es demasiado grande' );
-}
+assert.equal( readdirSync( join( root, 'img' ) ).length, images.size, 'Hay imágenes o directorios sin declarar.' );
 
-let entradas;
-try {
-    entradas = JSON.parse( readFileSync( indice.ruta, 'utf8' ) );
-} catch ( error ) {
-    fallo( `index.json no es JSON válido: ${ error.message }` );
+// Only write the exact bytes that passed validation. Never delete an existing directory.
+mkdirSync( output );
+mkdirSync( join( output, 'img' ) );
+writeFileSync( join( output, 'index.json' ), JSON.stringify( shots ) + '\n' );
+for ( const [ path, bytes ] of images ) {
+    writeFileSync( join( output, path ), bytes );
 }
-if ( ! Array.isArray( entradas ) ) {
-    fallo( 'index.json no es una lista' );
-}
-if ( entradas.length > MAX_CAPTURAS ) {
-    fallo( `index.json trae más de ${ MAX_CAPTURAS } capturas` );
-}
-
-/**
- * Si un valor es texto corto, de una línea y sin marcas que rompan la galería.
- *
- * @param {unknown} valor Value.
- * @return {boolean} Whether it is.
- */
-function esTexto( valor ) {
-    return typeof valor === 'string' && valor.length <= MAX_TEXTO && ! /[\u0000-\u001f\u007f<>]/.test( valor );
-}
-
-const CLAVES = [ 'chapter', 'title', 'note', 'screen', 'img', 'ok', 'error' ];
-const imagenes = new Set();
-entradas.forEach( ( entrada, i ) => {
-    if ( null === entrada || 'object' !== typeof entrada || Array.isArray( entrada ) ) {
-        fallo( `la captura ${ i } no es un objeto` );
-    }
-    const claves = Object.keys( entrada ).sort().join( ',' );
-    if ( claves !== [ ...CLAVES ].sort().join( ',' ) ) {
-        fallo( `la captura ${ i } no tiene exactamente las claves esperadas (${ CLAVES.join( ', ' ) })` );
-    }
-    for ( const clave of [ 'chapter', 'title', 'note', 'error' ] ) {
-        if ( ! esTexto( entrada[ clave ] ) ) {
-            fallo( `la captura ${ i } tiene ${ clave } que no es texto de una línea` );
-        }
-    }
-    if ( ! [ 'desktop', 'mobile' ].includes( entrada.screen ) ) {
-        fallo( `la captura ${ i } tiene una pantalla desconocida: ${ entrada.screen }` );
-    }
-    if ( 'boolean' !== typeof entrada.ok ) {
-        fallo( `la captura ${ i } no dice si salió bien` );
-    }
-    if ( entrada.ok && '' !== entrada.error ) {
-        fallo( `la captura ${ i } dice que salió bien y trae un error` );
-    }
-    if ( 'string' !== typeof entrada.img || ! /^img\/[a-z0-9][a-z0-9._-]*\.png$/.test( entrada.img ) || entrada.img.includes( '..' ) ) {
-        fallo( `la captura ${ i } tiene una imagen fuera de img/: ${ entrada.img }` );
-    }
-    const imagen = ficheros.get( entrada.img );
-    if ( ! imagen ) {
-        fallo( `la captura ${ i } nombra una imagen que no está: ${ entrada.img }` );
-    }
-    if ( imagen.tamano > MAX_IMAGEN ) {
-        fallo( `la imagen ${ entrada.img } es demasiado grande` );
-    }
-    const cabecera = readFileSync( imagen.ruta ).subarray( 0, PNG.length );
-    if ( ! cabecera.equals( PNG ) ) {
-        fallo( `la imagen ${ entrada.img } no es un PNG` );
-    }
-    imagenes.add( entrada.img );
-} );
-
-// La salida se rehace entera: nunca se mezcla con restos de una ejecución anterior.
-rmSync( raizDestino, { recursive: true, force: true } );
-mkdirSync( join( raizDestino, 'img' ), { recursive: true } );
-writeFileSync( join( raizDestino, 'index.json' ), JSON.stringify( entradas, null, 2 ) + '\n' );
-for ( const imagen of imagenes ) {
-    copyFileSync( ficheros.get( imagen ).ruta, join( raizDestino, imagen ) );
-}
-
-console.log( `Capturas válidas: ${ entradas.length } entrada(s) y ${ imagenes.size } imagen(es).` );
+console.log( `Capturas validadas: ${ images.size }.` );
