@@ -57,8 +57,25 @@ La primera vez, `add … --file … --scope global --disable --dry-run`.
 
 ## 5. Copia de seguridad
 
-La copia del paso 3 (`pull`) es la vuelta atrás. Guardarla en
+La copia del paso 3 (`pull`) es la vuelta atrás del **código**. Guardarla en
 `.local/backups/AAAA-MM-DD/`, que no se versiona.
+
+La de los **datos** se hace justo antes de cada `push --yes`:
+
+```bash
+npm run backup        # → .local/backups/datos-AAAAMMDD-HHMM.json
+```
+
+Llama a `GET /wp-json/dot/v1/backup` con la sesión de `npm run snippets`
+(administración del sitio) y guarda las opciones `dot_` del sitio y las
+opciones de usuario `dot_` de este sitio (el CEP fijado a mano y el perfil dado
+por las listas). La clave privada de la cuenta de servicio sale como
+«omitida»: tras restaurar, se vuelve a pegar en Herramientas → Dotaciones.
+Comprobar que el fichero existe y no está vacío; **si el comando falla, no se
+despliega**.
+
+El primer despliegue de la 0.0.10, la versión que trae el endpoint, da 404:
+ese se respalda solo con el `pull` del paso 3, como hasta entonces.
 
 ## 6. Despliegue autorizado
 

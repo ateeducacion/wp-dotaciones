@@ -8,6 +8,12 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.0.10] — 2026-12-18
+
+### Añadido
+
+- Copia de los datos antes de cada despliegue: `GET /wp-json/dot/v1/backup` (solo administración, solo lectura) devuelve las opciones `dot_` del sitio y las opciones de usuario `dot_` de este sitio, sin la clave privada de la cuenta de servicio, y `npm run backup` la guarda en `.local/backups/datos-AAAAMMDD-HHMM.json`
+
 ## [0.0.9] — 2026-12-03
 
 ### Cambiado

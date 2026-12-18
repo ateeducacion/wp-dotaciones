@@ -61,7 +61,7 @@ src/Dot/
 ├── Access/Guard.php             La única guarda: qué centros ve cada cual
 ├── Access/CentreLock.php        Nadie cambia su propio centro ni su CEP (ADR-0014)
 ├── Access/Roster.php            Las listas que dan de alta a mentorías y asesorías (ADR-0016)
-├── Admin/                       Herramientas → Dotaciones y el CEP en el perfil
+├── Admin/                       Herramientas → Dotaciones, el CEP en el perfil y la copia de datos (REST)
 └── PublicFront/                 El documento con sus pestañas (Screen), el shortcode, la sincronización y el HTML
 ```
 
@@ -87,6 +87,7 @@ Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 | Antes de commit/PR | `make check` |
 | Comprobar como WordPress.org | `make check-plugin` |
 | Publicar una versión | `make release` (tras cerrar el bloque del CHANGELOG) |
+| Copia de los datos del destino | `npm run backup` (`.local/backups/datos-AAAAMMDD-HHMM.json`) |
 | Llevar los snippets al destino | Skill `desplegar-en-produccion` y [`docs/despliegue.md`](docs/despliegue.md), **solo con autorización expresa** |
 
 Aplicativo local: <http://localhost:8598/dotaciones/> (`admin` / `password`).
@@ -189,6 +190,11 @@ genéricas; las propias van en `.local/check-public.rules.json`.
   ámbito que `spreadsheets.readonly`.
 - **No tocar nada del WordPress de producción** sin autorización expresa: ni
   `push`, ni `enable`, ni `disable`.
+- **Antes de cualquier `push --yes` de snippets, `npm run backup`** y comprobar
+  que el fichero `.local/backups/datos-AAAAMMDD-HHMM.json` existe y no está
+  vacío. Si falla, no se despliega. La única excepción es el primer despliegue
+  de la 0.0.10, que trae el endpoint: ese se respalda solo con el `pull` del
+  snippet, como hasta ahora.
 - **No ejecutar los snippets históricos** de corrección de datos del sitio de
   destino.
 - **Un centro nunca ve otro centro.** Es el requisito más importante. Todo

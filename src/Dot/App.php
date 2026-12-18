@@ -11,6 +11,7 @@ use Dot\Access\Capabilities;
 use Dot\Access\CentreLock;
 use Dot\Access\Roster;
 use Dot\Admin\AdminPage;
+use Dot\Admin\Backup;
 use Dot\Admin\UserFields;
 use Dot\PublicFront\Page;
 use Dot\PublicFront\SyncActions;
@@ -50,5 +51,6 @@ final class App {
         SyncActions::register();
         AdminPage::register();
         UserFields::register();
+        Backup::register();
     }
 }
