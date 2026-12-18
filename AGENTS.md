@@ -39,12 +39,10 @@ dónde va la implantación, en [PLAN-0001](docs/plan/PLAN-0001-implantacion.md).
 src/Dot/                 El aplicativo, modular. Lo único que se edita a mano.
 snippet-app.json         El manifiesto del kit: fuente, bundles, wp-env, provisión y comprobaciones.
 snippets/                Lo que se pega en Code Snippets: el bundle generado y el snippet de roles.
-build/                   El envoltorio de Plugin Check.
 scripts/                 Provisión, demostración, capturas y comprobaciones.
 scripts/mu-plugins/      Solo desarrollo: cuentas de prueba, cambio de usuario y datos inventados.
 assets/                  La hoja de estilos y el guion, que el bundle lleva dentro.
 tests/unit/, tests/js/   PHPUnit contra WordPress y Vitest.
-tests/shell/             La prueba del veredicto de Plugin Check.
 docs/                    ADR, SDD, requisitos, plan, guías y el análisis inicial.
 .local/                  Material privado de quien despliega. No se versiona.
 ```
@@ -94,6 +92,8 @@ Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 | Probar sin Docker | `make playground` |
 | Antes de commit/PR | `make check` |
 | Comprobar como WordPress.org | `make check-plugin` |
+| Verificar referencias, skills y bundles | `make check-kit` |
+| Controles de CI sobre el sitio ya provisionado | `make check-wp-env` |
 | Publicar una versión | `make release` (tras cerrar el bloque del CHANGELOG) |
 | Llevar los snippets al destino | Skill `desplegar-en-produccion` y [`docs/despliegue.md`](docs/despliegue.md), **solo con autorización expresa** |
 
@@ -151,14 +151,16 @@ pase.
   inlinean en el bundle. Solo esa página, no la portada del sitio.
 - **Cambiar de perfil**: la barra de WordPress sale en el documento para la
   administración, con «DOT: Cambiar a…» (desarrollo) y el «Volver» de WPFront.
-- **Workflows:** `USE_SELFHOSTED_RUNNER=true` manda los jobs a un runner propio;
-  los PR de forks van siempre a los de GitHub. Las acciones de terceros se fijan
-  por SHA; el workflow común del kit, por la etiqueta de su versión. Ningún
-  workflow despliega. `ci.yml` llama al CI del kit y añade las comprobaciones
-  propias (skills, provisión, privacidad, JSON, tests JS, veredicto de Plugin
-  Check), un job con wp-env (Plugin Check y la comprobación funcional de ámbitos
-  de `make check-scope`), la subida informativa a Codecov y un job `summary`
-  que lo resume. En cada PR, `playground-preview.yml` deja el enlace para
+- **Workflows:** `USE_SELFHOSTED_RUNNER=true` selecciona un runner propio
+  para los jobs que lo permiten. Los forks solo usan runners de GitHub.
+  Las acciones de terceros se fijan por SHA. `make check-kit` comprueba
+  las referencias de Composer, CI y Playground, las skills y los bundles.
+  El borrador usa el mismo commit integrado en los tres sitios.
+  `ci / test` ejecuta `make check-wp-env` con Plugin Check y `make check-scope`
+  después de provisionar y antes de medir la cobertura. `summary` exige el
+  workflow común, las comprobaciones propias y el informe PHPMD. Codecov es
+  informativo. Ningún workflow despliega.
+  En cada PR, `playground-preview.yml` deja el enlace para
   probarlo en Playground; `capturas.yml` captura con permisos de lectura y
   publica el artefacto, y `capturas-publicar.yml` pone la galería en la
   descripción del PR. La publicación (`workflow_run`) y la limpieza al cerrar

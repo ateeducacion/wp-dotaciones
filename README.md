@@ -37,6 +37,21 @@ CI y skills compartidas) viene del kit
 [`ateeducacion/wp-snippet-app-kit`](https://github.com/ateeducacion/wp-snippet-app-kit),
 instalado con Composer en `require-dev` (ADR-0019).
 
+`make check-kit` comprueba el lock de Composer, el workflow, el ZIP de
+Playground, las skills y los bundles. Durante el borrador se fija el mismo
+commit en los tres sitios. Cuando se publique la versión del kit, vuelve a
+`^1.0`, ejecuta `composer update ateeducacion/wp-snippet-app-kit`, fija la
+etiqueta del workflow y el ZIP de la versión del lock y repite
+`make skills-sync`, `make bundle` y `make check-kit`.
+
+Después de `make up`, ejecuta `make check-wp-env` para repetir los controles
+de CI sobre el sitio de demostración. Plugin Check exige cero errores y
+avisos.
+
+En Dotaciones se exige también `make check-scope`, aunque se omita la
+captura de imágenes. El manifiesto declara la clase de la página y el
+shortcode `dot_allocations`.
+
 ## Usuarios de prueba
 
 Todos con la contraseña `password`. Los datos de demostración son inventados.

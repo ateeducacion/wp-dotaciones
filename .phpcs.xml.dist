@@ -6,9 +6,6 @@
     <file>scripts</file>
     <file>src</file>
     <file>tests</file>
-    <!-- Las herramientas de construcción también son código de este repositorio:
-         el envoltorio de Plugin Check escribe una cabecera de plugin. -->
-    <file>build</file>
 
     <!-- El estándar compartido: WordPress, PHPCompatibility, las exclusiones de
          los bundles y de vendor, y switch_users. -->

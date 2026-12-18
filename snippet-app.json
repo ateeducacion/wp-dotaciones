@@ -41,16 +41,19 @@
 		"tests_port": 8599
 	},
 	"provision": [
-		"scripts/check-shortcode.php",
 		"scripts/provision-roles.php",
 		"scripts/seed-demo.php"
 	],
 	"check": {
 		"classes": [
-			"Dot\\App"
+			"Dot\\App",
+			"Dot\\PublicFront\\Page"
 		],
 		"functions": [
 			"dot_register_roles"
+		],
+		"shortcodes": [
+			"dot_allocations"
 		]
 	}
 }

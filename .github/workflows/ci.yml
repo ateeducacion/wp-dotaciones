@@ -1,10 +1,4 @@
-# CI del aplicativo: el workflow común del kit, que lanza los mismos objetivos
-# de make que se ejecutan a mano (R-10), más los jobs propios de lo que el kit
-# no hace: los tests de JavaScript, Plugin Check, Codecov y las comprobaciones
-# de privacidad, de provisión y de skills.
-#
-# El workflow del kit se referencia por la etiqueta de su versión, no por SHA
-# (R-10.4). .github/zizmor.yml lo admite solo para él.
+# The draft uses the same merged kit commit in Composer, CI and Playground.
 name: CI
 
 on:
@@ -28,10 +22,11 @@ jobs:
     concurrency:
       group: wp-env-${{ github.repository }}-${{ vars.USE_SELFHOSTED_RUNNER == 'true' && !github.event.pull_request.head.repo.fork && 'shared' || github.run_id }}
       cancel-in-progress: false
-    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@v1.0.0
+    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b
     permissions:
       contents: read
     with:
+      wp-env-checks: true
       runner: ${{ vars.USE_SELFHOSTED_RUNNER == 'true' && !github.event.pull_request.head.repo.fork && 'self-hosted' || 'ubuntu-latest' }}
 
   phpmd:
@@ -83,8 +78,8 @@ jobs:
         run: |
           composer install --prefer-dist --no-progress
           npm ci
-      - name: Comprobar que las dos copias de las skills coinciden
-        run: make check-skills
+      - name: Verificar el kit, las skills y los bundles
+        run: make check-kit
       - name: Comprobar errores de provisión
         run: make check-provision
       - name: Comprobar que no se publica nada privado
@@ -103,8 +98,6 @@ jobs:
         run: |
           npm run test:js
           test -s artifacts/coverage-js/lcov.info
-      - name: Prueba del veredicto de Plugin Check
-        run: make test-plugin-check
       # El informe se guarda también como artefacto, para leerlo sin volver a
       # correr la suite; a Codecov sube en el paso siguiente.
       - name: Guardar el informe de cobertura JS
@@ -128,69 +121,6 @@ jobs:
           flags: js
           disable_search: true
           fail_ci_if_error: false
-
-  wp-env-checks:
-    name: Comprobaciones con wp-env
-    # Después de `ci` a propósito: los dos usan wp-env con los puertos fijos de
-    # snippet-app.json, y en un runner propio dos jobs a la vez se pisarían. El
-    # grupo es el mismo que el de `ci` para que tampoco coincidan dos
-    # ejecuciones distintas. Aquí corre Plugin Check y la comprobación
-    # funcional de ámbitos de las capturas, en el mismo entorno.
-    needs: [ci]
-    concurrency:
-      group: wp-env-${{ github.repository }}-${{ vars.USE_SELFHOSTED_RUNNER == 'true' && !github.event.pull_request.head.repo.fork && 'shared' || github.run_id }}
-      cancel-in-progress: false
-    runs-on: ${{ vars.USE_SELFHOSTED_RUNNER == 'true' && !github.event.pull_request.head.repo.fork && 'self-hosted' || 'ubuntu-latest' }}
-    timeout-minutes: 25
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: '.nvmrc'
-      - name: Preparar PHP (runners de GitHub)
-        if: runner.environment == 'github-hosted'
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: '8.3'
-          tools: composer:v2
-          coverage: none
-      - name: Comprobar PHP y Composer (runner propio)
-        if: runner.environment != 'github-hosted'
-        run: |
-          php -v | head -1
-          if ! command -v composer > /dev/null; then
-            mkdir -p "$RUNNER_TEMP/bin"
-            curl -fsSo "$RUNNER_TEMP/composer-setup.php" https://getcomposer.org/installer
-            [ "$(php -r "echo hash_file('sha384', getenv('RUNNER_TEMP') . '/composer-setup.php');")" = "$(curl -fsS https://composer.github.io/installer.sig)" ] || { echo "::error::El instalador de Composer no coincide con su firma."; exit 1; }
-            php "$RUNNER_TEMP/composer-setup.php" --install-dir="$RUNNER_TEMP/bin" --filename=composer --quiet
-            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-          fi
-      - name: Dependencias
-        env:
-          # Composer lee las etiquetas del kit de la API de GitHub, que limita
-          # las peticiones anónimas; el token del job basta.
-          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
-        run: |
-          composer install --prefer-dist --no-progress
-          npm ci
-      - name: Arrancar y provisionar wp-env
-        run: make up
-      - name: WordPress Plugin Check
-        run: make check-plugin
-      # La comprobación de ámbitos de las capturas es funcional, no estética:
-      # si un perfil ve un centro ajeno, esto falla. Reutiliza el wp-env que
-      # acaba de arrancar Plugin Check.
-      - name: Comprobar ámbitos por perfil
-        run: make check-scope
-        env:
-          PLAYWRIGHT_INSTALL: ${{ runner.environment == 'github-hosted' && 'npx playwright install --with-deps chromium' || 'npx playwright install chromium' }}
-      - name: Parar wp-env
-        if: always()
-        run: make down || true
 
   # La cobertura PHP la genera el workflow común dentro de wp-env y la deja
   # como artefacto; aquí solo se sube, sin repetir el entorno.
@@ -226,17 +156,11 @@ jobs:
           disable_search: true
           fail_ci_if_error: false
 
-  # La regla de la rama exige este único check: no puede dar verde si un job
-  # obligatorio falla o se queda sin ejecutar. `always()` lo corre igualmente
-  # cuando una dependencia falla, y un resultado distinto de `success`
-  # (failure, cancelled, skipped) lo tumba.
-  #
-  # Codecov va en la tabla pero no en la lista que decide: es informativo, como
-  # antes de la migración. Una caída de Codecov no puede impedir mezclar un PR.
+  # The reusable workflow includes all wp-env checks. Codecov is informational.
   summary:
     name: summary
     if: always()
-    needs: [ci, checks, phpmd, wp-env-checks, codecov]
+    needs: [ci, checks, phpmd, codecov]
     runs-on: ${{ vars.USE_SELFHOSTED_RUNNER == 'true' && !github.event.pull_request.head.repo.fork && 'self-hosted' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions: {}
@@ -246,7 +170,6 @@ jobs:
           CI: ${{ needs.ci.result }}
           CHECKS: ${{ needs.checks.result }}
           PHPMD: ${{ needs.phpmd.result }}
-          WPENV: ${{ needs.wp-env-checks.result }}
           CODECOV: ${{ needs.codecov.result }}
         run: |
           {
@@ -255,9 +178,8 @@ jobs:
             echo "| ci | $CI |"
             echo "| Comprobaciones propias | $CHECKS |"
             echo "| Informe PHPMD | $PHPMD |"
-            echo "| Comprobaciones con wp-env (Plugin Check y ámbitos) | $WPENV |"
             echo "| Cobertura a Codecov (informativo) | $CODECOV |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for result in "$CI" "$CHECKS" "$PHPMD" "$WPENV"; do
+          for result in "$CI" "$CHECKS" "$PHPMD"; do
             [ "$result" = success ] || exit 1
           done

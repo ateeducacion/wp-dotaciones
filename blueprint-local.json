@@ -47,10 +47,6 @@
     },
     {
       "step": "runPHP",
-      "code": "<?php require_once '/wordpress/wp-load.php'; require '/wordpress/wp-content/dot-dev/scripts/check-shortcode.php';"
-    },
-    {
-      "step": "runPHP",
       "code": "<?php require_once '/wordpress/wp-load.php'; require '/wordpress/wp-content/dot-dev/scripts/provision-roles.php';"
     },
     {

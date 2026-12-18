@@ -40,7 +40,6 @@ const STEPS = [
 	'bundle',
 	'sync-snippets',
 	'check-snippets',
-	'check-shortcode.php',
 	'provision-roles.php',
 	'seed-demo.php',
 ];
