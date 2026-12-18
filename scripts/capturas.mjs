@@ -52,7 +52,8 @@ const failures = [];
 
 async function login( page, user ) {
     await page.goto( `${ BASE }/wp-login.php`, { waitUntil: 'domcontentloaded' } );
-    await page.fill( '#user_login', user );
+    // WordPress focuses and selects this field on a timer, which can interrupt the next fill.
+    await page.locator( '#user_login:focus' ).fill( user );
     await page.fill( '#user_pass', 'password' );
     // Se espera a salir de wp-login.php y no a una navegación concreta:
     // waitForNavigation, obsoleta, no ve el salto del POST y se queda
