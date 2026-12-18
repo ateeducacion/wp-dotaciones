@@ -1,0 +1,317 @@
+[
+  {
+    "chapter": "Equipo directivo",
+    "title": "Al entrar",
+    "note": "lo primero que ve",
+    "screen": "desktop",
+    "img": "img/desktop-direccion.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Equipo directivo",
+    "title": "Pide un centro ajeno por la URL",
+    "note": "no se muestra",
+    "screen": "desktop",
+    "img": "img/desktop-direccion-centro-ajeno.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Mentoría",
+    "title": "Al entrar",
+    "note": "lo primero que ve",
+    "screen": "desktop",
+    "img": "img/desktop-mentoria.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Mentoría",
+    "title": "Ficha de un centro",
+    "note": "el material asignado",
+    "screen": "desktop",
+    "img": "img/desktop-mentoria-ficha.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Mentoría",
+    "title": "Centros que reciben un material",
+    "note": "solo los de su ámbito",
+    "screen": "desktop",
+    "img": "img/desktop-mentoria-material.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Mentoría",
+    "title": "Pide un centro ajeno por la URL",
+    "note": "no se muestra",
+    "screen": "desktop",
+    "img": "img/desktop-mentoria-centro-ajeno.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Mentoría",
+    "title": "Pestaña «Sincronización»",
+    "note": "pedida por la URL: no la tiene",
+    "screen": "desktop",
+    "img": "img/desktop-mentoria-sincronizacion.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Mentoría con el CEP asignado en su perfil",
+    "title": "Al entrar",
+    "note": "lo primero que ve",
+    "screen": "desktop",
+    "img": "img/desktop-mentoria2.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Asesoría de CEP",
+    "title": "Al entrar",
+    "note": "lo primero que ve",
+    "screen": "desktop",
+    "img": "img/desktop-asesoria.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Responsable del programa",
+    "title": "Al entrar",
+    "note": "lo primero que ve",
+    "screen": "desktop",
+    "img": "img/desktop-responsable.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Responsable del programa",
+    "title": "Ficha de un centro",
+    "note": "el material asignado",
+    "screen": "desktop",
+    "img": "img/desktop-responsable-ficha.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Responsable del programa",
+    "title": "Búsqueda",
+    "note": "«iota»",
+    "screen": "desktop",
+    "img": "img/desktop-responsable-busqueda.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Responsable del programa",
+    "title": "Pestaña «Sincronización»",
+    "note": "",
+    "screen": "desktop",
+    "img": "img/desktop-responsable-sincronizacion.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Cuenta sin permisos",
+    "title": "Al entrar",
+    "note": "lo primero que ve",
+    "screen": "desktop",
+    "img": "img/desktop-sinpermisos.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Cuenta sin permisos",
+    "title": "Pide un centro ajeno por la URL",
+    "note": "no se muestra",
+    "screen": "desktop",
+    "img": "img/desktop-sinpermisos-centro-ajeno.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Sin sesión",
+    "title": "Sin sesión",
+    "note": "lleva al inicio de sesión",
+    "screen": "desktop",
+    "img": "img/desktop-anonimo.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Cambiar de perfil",
+    "title": "Administración",
+    "note": "todos los centros, con la barra de WordPress",
+    "screen": "desktop",
+    "img": "img/desktop-admin.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Cambiar de perfil",
+    "title": "«DOT: Cambiar a…»",
+    "note": "las cuentas de prueba, desde la propia vista",
+    "screen": "desktop",
+    "img": "img/desktop-admin-cambiar-a.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Cambiar de perfil",
+    "title": "Vista como la mentoría",
+    "note": "la misma página con su ámbito, y la barra para volver",
+    "screen": "desktop",
+    "img": "img/desktop-admin-como-mentoria.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Equipo directivo",
+    "title": "Al entrar",
+    "note": "lo primero que ve",
+    "screen": "mobile",
+    "img": "img/mobile-direccion.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Equipo directivo",
+    "title": "Pide un centro ajeno por la URL",
+    "note": "no se muestra",
+    "screen": "mobile",
+    "img": "img/mobile-direccion-centro-ajeno.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Mentoría",
+    "title": "Al entrar",
+    "note": "lo primero que ve",
+    "screen": "mobile",
+    "img": "img/mobile-mentoria.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Mentoría",
+    "title": "Ficha de un centro",
+    "note": "el material asignado",
+    "screen": "mobile",
+    "img": "img/mobile-mentoria-ficha.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Mentoría",
+    "title": "Centros que reciben un material",
+    "note": "solo los de su ámbito",
+    "screen": "mobile",
+    "img": "img/mobile-mentoria-material.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Mentoría",
+    "title": "Pide un centro ajeno por la URL",
+    "note": "no se muestra",
+    "screen": "mobile",
+    "img": "img/mobile-mentoria-centro-ajeno.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Mentoría",
+    "title": "Pestaña «Sincronización»",
+    "note": "pedida por la URL: no la tiene",
+    "screen": "mobile",
+    "img": "img/mobile-mentoria-sincronizacion.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Mentoría con el CEP asignado en su perfil",
+    "title": "Al entrar",
+    "note": "lo primero que ve",
+    "screen": "mobile",
+    "img": "img/mobile-mentoria2.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Asesoría de CEP",
+    "title": "Al entrar",
+    "note": "lo primero que ve",
+    "screen": "mobile",
+    "img": "img/mobile-asesoria.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Responsable del programa",
+    "title": "Al entrar",
+    "note": "lo primero que ve",
+    "screen": "mobile",
+    "img": "img/mobile-responsable.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Responsable del programa",
+    "title": "Ficha de un centro",
+    "note": "el material asignado",
+    "screen": "mobile",
+    "img": "img/mobile-responsable-ficha.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Responsable del programa",
+    "title": "Búsqueda",
+    "note": "«iota»",
+    "screen": "mobile",
+    "img": "img/mobile-responsable-busqueda.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Responsable del programa",
+    "title": "Pestaña «Sincronización»",
+    "note": "",
+    "screen": "mobile",
+    "img": "img/mobile-responsable-sincronizacion.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Cuenta sin permisos",
+    "title": "Al entrar",
+    "note": "lo primero que ve",
+    "screen": "mobile",
+    "img": "img/mobile-sinpermisos.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Cuenta sin permisos",
+    "title": "Pide un centro ajeno por la URL",
+    "note": "no se muestra",
+    "screen": "mobile",
+    "img": "img/mobile-sinpermisos-centro-ajeno.png",
+    "ok": true,
+    "error": ""
+  },
+  {
+    "chapter": "Sin sesión",
+    "title": "Sin sesión",
+    "note": "lleva al inicio de sesión",
+    "screen": "mobile",
+    "img": "img/mobile-anonimo.png",
+    "ok": true,
+    "error": ""
+  }
+]
