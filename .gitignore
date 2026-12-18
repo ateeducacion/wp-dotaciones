@@ -50,7 +50,6 @@ security-scans/
 # Cómo se regenera: .design/README.md
 /.design/*.html
 !/.design/*.dc.html
-.dot-plugin-check/
 
 # Capturas: se generan con `make capturas` y se publican en el PR, no aquí.
 /capturas/

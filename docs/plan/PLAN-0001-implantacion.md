@@ -23,7 +23,7 @@ ai_assistance:
 | 1 | Diseño: REQ-0001, SDD-0001, ADR-0001…0012 | Hecha (propuesta) |
 | 2 | Repositorio: plataforma, CI, skills, entorno local, Playground | Hecha |
 | 3 | Aplicativo: importación, sincronización, ámbitos, pantallas, demostración | Hecha |
-| 4 | Verificación local: tests, Plugin Check, `snippet-check`, capturas por perfil | Hecha |
+| 4 | Verificación local: tests, Plugin Check, `check-snippets`, capturas por perfil | Hecha |
 | 5 | Decisiones del programa (abajo) | **Pendiente** |
 | 6 | Puesta en marcha en el sitio de destino ([despliegue](../despliegue.md)) | **Pendiente** |
 

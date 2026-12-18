@@ -3,9 +3,9 @@
  * Ordered load list for the modular DOT application.
  *
  * Single source of truth: `bootstrap.php` requires these files for tests and
- * the dev environment, and `build/pack-snippet.php` inlines them in this same
- * order into the Code Snippets bundle. A new file under `src/Dot/` must be
- * added here or the bundler fails.
+ * the dev environment, and the kit's packer (`make bundle`) inlines them in
+ * this same order into the Code Snippets bundle. A new file under `src/Dot/`
+ * must be added here or the bundler fails.
  *
  * Paths are relative to this directory. Order matters: a class must come after
  * everything it extends or uses at load time, and `App.php` goes last. The

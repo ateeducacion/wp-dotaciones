@@ -26,6 +26,10 @@ dónde va la implantación, en [PLAN-0001](docs/plan/PLAN-0001-implantacion.md).
   pregunta**.
 - **Hereda la plataforma de los aplicativos hermanos**
   ([ADR-0002](docs/adr/ADR-0002-se-hereda-la-plataforma-de-los-aplicativos-hermanos.md)).
+  El andamiaje de desarrollo (empaquetador, sincronización de snippets,
+  `Makefile`, presets de calidad, CI y skills compartidas) viene de
+  [`wp-snippet-app-kit`](https://github.com/ateeducacion/wp-snippet-app-kit)
+  ([ADR-0019](docs/adr/ADR-0019-el-andamiaje-de-desarrollo-viene-del-kit.md)).
 
 ---
 
@@ -33,9 +37,9 @@ dónde va la implantación, en [PLAN-0001](docs/plan/PLAN-0001-implantacion.md).
 
 ```
 src/Dot/                 El aplicativo, modular. Lo único que se edita a mano.
+snippet-app.json         El manifiesto del kit: fuente, bundles, wp-env, provisión y comprobaciones.
 snippets/                Lo que se pega en Code Snippets: el bundle generado y el snippet de roles.
-build/                   El empaquetador y el envoltorio de Plugin Check.
-scripts/                 Provisión, sincronización de snippets, demostración, capturas y comprobaciones.
+scripts/                 Provisión, demostración, capturas y comprobaciones.
 scripts/mu-plugins/      Solo desarrollo: cuentas de prueba, cambio de usuario y datos inventados.
 assets/                  La hoja de estilos y el guion, que el bundle lleva dentro.
 tests/unit/, tests/js/   PHPUnit contra WordPress y Vitest.
@@ -47,7 +51,7 @@ docs/                    ADR, SDD, requisitos, plan, guías y el análisis inici
 
 ```
 src/Dot/
-├── load-order.php               El orden de carga: lo usan `bootstrap.php` y el empaquetador
+├── load-order.php               El orden de carga: lo usan `bootstrap.php` y el empaquetador del kit
 ├── bootstrap.php                Carga para desarrollo y tests
 ├── App.php                      Engancha cada módulo, una sola vez
 ├── Domain/Codes.php             Códigos de centro y de CEP (ADR-0004)
@@ -76,16 +80,20 @@ Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 | Primera vez | `make install && make up` |
 | Cambio en `src/Dot/` | `make bundle && make sync-snippets` (+ `make lint` / `make test`) |
 | Cambio en un snippet suelto | `make sync-snippets` |
-| Tras `make bundle`, con wp-env arrancado | `make snippet-check` |
+| Tras `make bundle`, con wp-env arrancado | `make check-snippets` |
+| Manifiesto, bundles, wp-env y skills | `vendor/bin/snippet-app check` (o `make check-bundles`) |
 | Un test concreto | `make test FILE=tests/unit/test-access.php` o `make test FILTER=nombre_del_metodo` |
 | Cambio en `assets/js/` | `make test-js` |
 | Cobertura | `make coverage` (reinicia wp-env con Xdebug) |
 | Ver cada perfil en el navegador | `make capturas` (falla si alguien ve un centro ajeno) |
+| Comprobar los ámbitos sin guardar capturas | `make check-scope` (lo corre el CI obligatorio en el job de wp-env) |
 | Entorno raro | `make clean` |
 | Empezar de cero | `make destroy && make up` |
 | Probar sin Docker | `make playground` |
 | Antes de commit/PR | `make check` |
 | Comprobar como WordPress.org | `make check-plugin` |
+| Verificar referencias, skills y bundles | `make check-kit` |
+| Controles de CI sobre el sitio ya provisionado | `make check-wp-env` |
 | Publicar una versión | `make release` (tras cerrar el bloque del CHANGELOG) |
 | Llevar los snippets al destino | Skill `desplegar-en-produccion` y [`docs/despliegue.md`](docs/despliegue.md), **solo con autorización expresa** |
 
@@ -143,12 +151,24 @@ pase.
   inlinean en el bundle. Solo esa página, no la portada del sitio.
 - **Cambiar de perfil**: la barra de WordPress sale en el documento para la
   administración, con «DOT: Cambiar a…» (desarrollo) y el «Volver» de WPFront.
-- **Workflows:** `USE_SELFHOSTED_RUNNER=true` manda los jobs a un runner propio;
-  los PR de forks van siempre a los de GitHub. Las acciones van por etiqueta
-  mayor (`@v7`); ningún workflow despliega. En cada PR, `playground-preview.yml`
-  deja el enlace para probarlo en Playground y `capturas.yml` pone la galería de
-  `make capturas` en su descripción (rama `capturas`, con
-  `scripts/galeria-capturas.sh`); `limpiar-capturas.yml` la retira al cerrarlo.
+- **Workflows:** `USE_SELFHOSTED_RUNNER=true` selecciona un runner propio
+  para los jobs que lo permiten. Los forks solo usan runners de GitHub.
+  Las acciones de terceros se fijan por SHA. `make check-kit` comprueba
+  las referencias de Composer, CI y Playground, las skills y los bundles.
+  El borrador usa el mismo commit integrado en los tres sitios.
+  `ci / test` ejecuta `make check-wp-env` con Plugin Check y `make check-scope`
+  después de provisionar y antes de medir la cobertura. `summary` exige el
+  workflow común, las comprobaciones propias y el informe PHPMD. Codecov es
+  informativo. Ningún workflow despliega.
+  En cada PR, `playground-preview.yml` deja el enlace para
+  probarlo en Playground; `capturas.yml` captura con permisos de lectura y
+  publica el artefacto, y `capturas-publicar.yml` pone la galería en la
+  descripción del PR. La publicación (`workflow_run`) y la limpieza al cerrar
+  (`limpiar-capturas.yml`) siempre usan runners aislados de GitHub y código de
+  la rama por defecto (ADR-0020). La rama `capturas` solo recibe los PNG
+  validados. El HTML se consulta en el artefacto de la ejecución de captura.
+  Los jobs que arrancan wp-env comparten grupo de concurrencia en un runner
+  propio, donde los puertos son fijos.
 - **Scripts de `scripts/`:** idempotentes, sin `WP_CLI`, y lanzan
   `RuntimeException` cuando algo falla.
 
@@ -206,7 +226,7 @@ genéricas; las propias van en `.local/check-public.rules.json`.
 
 1. `make lint` y `make phpmd` sin errores.
 2. `make test` sin fallos y `make check-plugin` sin errores ni avisos.
-3. `make bundle` pasa `php -l` y `make snippet-check` pasa con el entorno
+3. `make bundle` pasa `php -l` y `make check-snippets` pasa con el entorno
    arrancado.
 4. `make capturas` sin fugas entre perfiles si se tocaron pantallas o permisos.
 5. Docs actualizadas; ADR/SDD con `ai_assistance` si hubo decisión.
@@ -215,7 +235,9 @@ genéricas; las propias van en `.local/check-public.rules.json`.
 
 ## Referencia de herramientas
 
-- `make help` y el `Makefile` son la referencia de targets.
+- `make help` y el `Makefile` son la referencia de targets; los comunes vienen
+  del kit (`vendor/ateeducacion/wp-snippet-app-kit/make/common.mk`).
+- Hace falta PHP 8.3 o posterior y Composer 2; el CI usa PHP 8.3.
 - wp-env: **Code Snippets + WPFront User Role Editor + SQL Buddy**. Puertos
   `8598` / `8599`.
 - El destino es un **subsitio de un multisitio**. La meta de usuario es de toda
@@ -227,21 +249,25 @@ genéricas; las propias van en `.local/check-public.rules.json`.
 ## Skills (`.agents/skills/`)
 
 Las canónicas viven en `.agents/skills/` (OpenCode, Copilot, Codex, Cursor) y
-`.claude/skills/` lleva una **copia** (Claude Code). Se igualan con
-`make skills-sync` y `make check` falla si difieren. El índice y el origen de
-cada una están en [`.agents/skills/README.md`](.agents/skills/README.md).
+`.claude/skills/` lleva una **copia** (Claude Code). Las de terceros llegan con
+el kit y se sincronizan con `vendor/bin/snippet-app skills:sync` (o
+`make skills-sync`); `make check` falla si difieren. Las propias se quedan como
+están. El índice y el origen de cada una están en
+[`.agents/skills/README.md`](.agents/skills/README.md).
 
 | Para | Skills |
 |---|---|
 | Seguridad | `wp-plugin-security`, `github-actions-hardening` |
-| WordPress | `wp-plugin-development`, `wp-performance`, `wp-wpcli-and-ops`, `wp-project-triage`, `wp-playground`, `blueprint` |
+| WordPress | `wp-plugin-development`, `wp-performance`, `wp-wpcli-and-ops`, `wp-playground`, `blueprint` |
 | Pruebas | `playwright-cli` |
 | Despliegue | `wp-code-snippets`, `desplegar-en-produccion` (propia) |
 | Propia | `changelog` |
 
-Las de terceros van **verbatim** y se actualizan con `gh skill update --all` y
-`make skills-sync` (el workflow `update-agent-skills.yml` lo hace cada semana).
-Las excepciones locales se escriben aquí, nunca en una skill de terceros.
+Las de terceros van **verbatim**: no se reformatean ni se corrigen aquí. Las
+que gestiona el kit se actualizan al subir el kit con Composer y volver a
+sincronizar; **no** se pasan por `gh skill update --all`, que las sacaría de la
+versión que trae el kit. Una skill propia se actualiza a mano. Las excepciones
+locales se escriben aquí, nunca en una skill de terceros.
 
 ### Compatibilidad de skills
 

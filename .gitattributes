@@ -27,6 +27,7 @@ phpmd.baseline.xml        export-ignore
 phpunit.xml.dist          export-ignore
 renovate.json             export-ignore
 scripts/                  export-ignore
+snippet-app.json          export-ignore
 src/                      export-ignore
 tests/                    export-ignore
 vendor/                   export-ignore
