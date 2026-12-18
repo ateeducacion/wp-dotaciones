@@ -14,7 +14,7 @@ on:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ vars.USE_SELFHOSTED_RUNNER != 'true' || github.event.pull_request.head.repo.fork }}
 
 permissions: {}
 
@@ -33,6 +33,13 @@ jobs:
       contents: read
     with:
       runner: ${{ vars.USE_SELFHOSTED_RUNNER == 'true' && !github.event.pull_request.head.repo.fork && 'self-hosted' || 'ubuntu-latest' }}
+
+  phpmd:
+    # Resolve at this commit. actionlint 1.7.12 rejects the $/ spelling.
+    uses: ./.github/workflows/phpmd.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+      security-events: write
 
   checks:
     name: Comprobaciones propias
@@ -93,17 +100,20 @@ jobs:
             jq empty "${f}"
           done
       - name: Tests de los guiones de assets/js
-        run: npm run test:js
+        run: |
+          npm run test:js
+          test -s artifacts/coverage-js/lcov.info
       - name: Prueba del veredicto de Plugin Check
         run: make test-plugin-check
       # El informe se guarda también como artefacto, para leerlo sin volver a
       # correr la suite; a Codecov sube en el paso siguiente.
       - name: Guardar el informe de cobertura JS
-        if: ${{ !cancelled() && hashFiles('artifacts/coverage-js/lcov.info') != '' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-js
           path: artifacts/coverage-js/
+          if-no-files-found: error
           retention-days: 30
       - name: Subir la cobertura JS a Codecov
         # Informativo: si Codecov está caído, el PR se mezcla igual. Los tests,
@@ -226,7 +236,7 @@ jobs:
   summary:
     name: summary
     if: always()
-    needs: [ci, checks, wp-env-checks, codecov]
+    needs: [ci, checks, phpmd, wp-env-checks, codecov]
     runs-on: ${{ vars.USE_SELFHOSTED_RUNNER == 'true' && !github.event.pull_request.head.repo.fork && 'self-hosted' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions: {}
@@ -235,6 +245,7 @@ jobs:
         env:
           CI: ${{ needs.ci.result }}
           CHECKS: ${{ needs.checks.result }}
+          PHPMD: ${{ needs.phpmd.result }}
           WPENV: ${{ needs.wp-env-checks.result }}
           CODECOV: ${{ needs.codecov.result }}
         run: |
@@ -243,9 +254,10 @@ jobs:
             echo '|---|---|'
             echo "| ci | $CI |"
             echo "| Comprobaciones propias | $CHECKS |"
+            echo "| Informe PHPMD | $PHPMD |"
             echo "| Comprobaciones con wp-env (Plugin Check y ámbitos) | $WPENV |"
             echo "| Cobertura a Codecov (informativo) | $CODECOV |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for result in "$CI" "$CHECKS" "$WPENV"; do
+          for result in "$CI" "$CHECKS" "$PHPMD" "$WPENV"; do
             [ "$result" = success ] || exit 1
           done

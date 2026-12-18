@@ -1,14 +1,6 @@
 #!/usr/bin/env node
 /*
- * Comprueba la propagación de errores de `make provision` sin tocar WordPress.
- *
- * `provision` encadena seis pasos y cada uno puede fallar. Lo que se comprueba
- * aquí es que **un fallo para la cadena** en vez de seguir a medias, y que el
- * único paso opcional —el idioma— avisa y continúa. Se hace con un ejecutable
- * de mentira en lugar de `wp-env`, así que no hace falta Docker ni un sitio.
- *
- * Node y sin dependencias: el stack de este repositorio es PHP y JavaScript, y
- * un tercer lenguaje es un requisito más que instalar en cada máquina y en CI.
+ * Exercise make provision without WordPress. Only the language may fail.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -47,6 +39,7 @@ const STEPS = [
 	'language core',
 	'bundle',
 	'sync-snippets',
+	'check-snippets',
 	'check-shortcode.php',
 	'provision-roles.php',
 	'seed-demo.php',
@@ -130,8 +123,7 @@ try {
 	const stub = join( workdir, 'command' );
 	const trace = join( workdir, 'trace' );
 
-	// El doble de `wp-env` y de `make`: apunta lo que le piden y falla solo
-	// cuando se le dice qué paso tiene que romper.
+	// Exercise recursive make and fail one CLI or wp-env command at a time.
 	writeFileSync(
 		stub,
 		'#!/bin/sh\n' +
@@ -145,7 +137,7 @@ try {
 	for ( const failing of [ '', ...STEPS ] ) {
 		writeFileSync( trace, '' );
 
-		const run = spawnSync( 'make', [ 'provision', `WP_ENV=${ stub }`, `MAKE=${ stub }` ], {
+		const run = spawnSync( 'make', [ 'provision', `WP_ENV=${ stub }`, `SNIPPET_APP=${ stub }` ], {
 			cwd: ROOT,
 			encoding: 'utf8',
 			env: { ...process.env, DOT_FAIL_STEP: failing, DOT_PROVISION_TRACE: trace },
@@ -179,7 +171,18 @@ try {
 		}
 	}
 
-	console.log( `Provisión: éxito y fallos de los ${ STEPS.length } pasos del Makefile comprobados; solo el idioma es opcional.` );
+	// In Playground each runPHP is a separate WordPress request too.
+	for ( const file of [ 'blueprint.json', 'blueprint-local.json' ] ) {
+		const blueprint = JSON.parse( readFileSync( join( ROOT, file ), 'utf8' ) );
+		const requests = blueprint.steps.filter( ( step ) => 'runPHP' === step.step );
+		const expected = [ 'Sync::run(', 'Check::run(', ...STEPS.slice( 4 ) ];
+		expect(
+			requests.length === expected.length &&
+				expected.every( ( step, index ) => requests[ index ].code.includes( step ) ),
+			`${ file } no sincroniza, comprueba y provisiona en el orden esperado`
+		);
+	}
+	console.log( `Provisión verificada en los dos blueprints y en los ${ STEPS.length } pasos de make. Solo el idioma es opcional.` );
 
 	comprobarWorkflows();
 } finally {

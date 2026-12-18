@@ -1,0 +1,64 @@
+name: PHPMD
+on:
+  workflow_call:
+  schedule:
+    - cron: '35 8 * * 5'
+
+permissions: {}
+
+jobs:
+  scan:
+    name: Generar el informe PHPMD
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+      - name: Instalar el analizador de composer.lock
+        env:
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
+        run: composer install --prefer-dist --no-progress --no-interaction
+      - name: Generar SARIF con las mismas reglas que en local
+        run: make phpmd PHPMD_FORMAT=sarif PHPMD_EXTRA="--reportfile-sarif phpmd-results.sarif"
+      - name: Validar el informe de PHPMD
+        run: |
+          jq -e '.version == "2.1.0" and (.runs | length) > 0 and
+            all(.runs[]; .tool.driver.name == "PHPMD" and (.results | type) == "array")' phpmd-results.sarif
+      - name: Conservar el informe
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phpmd-results
+          path: phpmd-results.sarif
+          if-no-files-found: error
+
+  report:
+    name: Publicar el informe en Code Scanning
+    needs: scan
+    if: ${{ !github.event.pull_request.head.repo.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: phpmd-results
+      # Keep the optional integration separate from the mandatory scan and artifact.
+      - name: Enviar el informe a Code Scanning
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        continue-on-error: true
+        with:
+          # Preserve the category used on main before CI called this workflow.
+          category: .github/workflows/phpmd.yml:PHPMD
+          sarif_file: phpmd-results.sarif
+          wait-for-processing: true
