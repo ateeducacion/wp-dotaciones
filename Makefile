@@ -18,7 +18,6 @@
 # trae otra fijada por defecto; aquí manda la del aplicativo.
 WP_ENV = npx @wordpress/env
 
-SNIPPET_APP_OVERRIDES =
 SNIPPET_APP_CHECK = check-public check-provision test-js
 PLUGIN_CHECK_SLUG = dot-dotaciones
 
