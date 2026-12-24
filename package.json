@@ -1,6 +1,6 @@
 {
   "devDependencies": {
-    "@erseco/code-snippets-client": "0.2.1",
+    "@erseco/code-snippets-client": "0.3.0",
     "@vitest/coverage-v8": "^5.1.2",
     "@wordpress/env": "^12.4.1",
     "bootstrap": "5.3.8",
@@ -14,7 +14,8 @@
     "wp-env": "wp-env",
     "test:js": "vitest run",
     "capturas": "node scripts/capturas.mjs",
-    "snippets": "wp-code-snippets --env-file .env"
+    "snippets": "wp-code-snippets --env-file .env",
+    "backup": "wp-code-snippets backup --env-file .env --prefix dot --output .local/backups"
   },
   "engines": {
     "node": ">=22.14.0"
