@@ -13,7 +13,7 @@ con los pasos y las comprobaciones, está en
 [`docs/despliegue.md`](../../../docs/despliegue.md); leerlo antes de ejecutar nada.
 
 - Partir de una versión cerrada en el CHANGELOG y etiquetada (`make release`),
-  con `make check` y `make snippet-check` en verde.
+  con `make check` y `make check-snippets` en verde.
 - Usar `npm run snippets -- …` desde este repositorio, con su `.env` local
   (`.env.dist` lo explica). No leer, copiar ni mostrar credenciales.
 - Resolver los IDs de «DOT — Consulta de dotaciones» y «DOT — Roles» por su

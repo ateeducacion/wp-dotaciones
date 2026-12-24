@@ -69,8 +69,13 @@ con_la_rama() {
 			return 1
 		fi
 
-		if ! "${mutar}" "${destino}"; then
+		# Distinguish an idempotent removal from a failed copy or deletion.
+		codigo=0
+		"${mutar}" "${destino}" || codigo=$?
+		if [ "$codigo" -eq 1 ]; then
 			return 0
+		elif [ "$codigo" -ne 0 ]; then
+			return "$codigo"
 		fi
 
 		git -C "${destino}" checkout -q --orphan publicar
@@ -103,14 +108,15 @@ con_la_rama() {
 
 publicar() {
 	local pr="$1" sha="$2" origen="$3"
-	if [ ! -d "${origen}" ]; then
+	[[ "$pr" =~ ^[1-9][0-9]*$ && "$sha" =~ ^[a-f0-9]{40}$ ]] || return 2
+	if [ ! -d "${origen}/img" ]; then
 		echo "No existe el directorio de capturas: ${origen}" >&2
 		return 1
 	fi
 	poner() {
-		rm -rf "${1:?}/pr-${pr}"
-		mkdir -p "${1}/pr-${pr}"
-		cp -R "${origen}/." "${1}/pr-${pr}/"
+		rm -rf "${1:?}/pr-${pr}" || return 2
+		mkdir -p "${1}/pr-${pr}/img" || return 2
+		cp "${origen}"/img/*.png "${1}/pr-${pr}/img/" || return 2
 	}
 	con_la_rama "capturas: PR #${pr} en ${sha}" poner
 }
@@ -122,8 +128,9 @@ retirar() {
 		local destino="$1" pr
 		retiradas=()
 		for pr in "${prs[@]}"; do
+			[[ "$pr" =~ ^[1-9][0-9]*$ ]] || return 2
 			if [ -d "${destino}/pr-${pr}" ]; then
-				rm -rf "${destino:?}/pr-${pr}"
+				rm -rf "${destino:?}/pr-${pr}" || return 2
 				retiradas+=( "${pr}" )
 			fi
 		done

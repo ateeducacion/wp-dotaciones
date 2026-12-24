@@ -8,6 +8,22 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [Unreleased]
+
+## [0.0.10] — 2026-12-24
+
+### Cambiado
+
+- El kit se encarga de Plugin Check y de validar el informe. `make check-kit` verifica las referencias y los archivos generados. `make check-wp-env` aprovecha la provisión de PHPUnit. En Dotaciones se exige también `make check-scope`, aunque se omita la captura de imágenes. El manifiesto declara la clase de la página y el shortcode `dot_allocations`.
+- El andamiaje de desarrollo (empaquetador, sincronización de snippets, `Makefile`, presets de PHPCS, PHPMD y PHPUnit, CI y skills compartidas) viene del kit `ateeducacion/wp-snippet-app-kit`, instalado como dependencia de desarrollo de Composer (ADR-0019). Se retiran `build/pack-snippet.php`, `scripts/sync-snippets.php`, `scripts/snippet-check.php` y `scripts/lib/snippet-sync.php`; sus relevos son `make bundle`, `make sync-snippets` y `make check-snippets`.
+- PHP 8.3 pasa a ser el mínimo: el que exige el kit y el del entorno de desarrollo y el CI.
+- El CI llama al workflow del kit y añade las comprobaciones propias. `summary` exige también el informe SARIF de PHPMD. Se conservan el análisis semanal y la comparación con `main` en Code Scanning. Codecov sigue siendo informativo.
+- Las capturas esperan a que WordPress enfoque el campo de usuario antes de rellenar el formulario. Así se evita que el foco cambie mientras Playwright escribe en el segundo campo.
+- La captura usa permisos de lectura. La publicación y la retirada de la galería usan runners aislados de GitHub y código de la rama predeterminada (ADR-0020). Solo se publican los PNG validados. El enlace al informe apunta a la ejecución que tomó las capturas.
+- La comprobación del shortcode `[dot_allocations]` corre justo después de sincronizar los snippets y antes de tocar datos locales; si falta la clase o el shortcode, el mensaje lo dice y la provisión se para.
+- Las skills de terceros se sincronizan desde el kit con Composer; se retira `wp-project-triage` y el workflow que las actualizaba por su cuenta. Ya no se ejecuta `gh skill update --all` sobre ellas.
+- El bundle cambia tres cosas: la descripción de la cabecera dice `make bundle`, desaparece una línea en blanco antes de la guarda y se quitan los espacios al final de línea. Nombre, ámbito, prioridad y comportamiento no cambian.
+
 ## [0.0.9] — 2026-12-03
 
 ### Cambiado

@@ -1,0 +1,7 @@
+# The kit repository uses SHA-256. Only its reusable workflow may use a
+# release tag or the verified full commit that make check-kit compares.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml: ref-pin

@@ -537,6 +537,9 @@ class Test_Page extends WP_UnitTestCase {
      * El shortcode está registrado y la página se protege de las cachés.
      */
     public function test_the_shortcode_renders_and_the_page_is_protected() {
+        $manifest = wp_json_file_decode( dirname( __DIR__, 2 ) . '/snippet-app.json' );
+        $this->assertContains( Page::class, $manifest->check->classes );
+        $this->assertContains( Page::SHORTCODE, $manifest->check->shortcodes );
         $this->assertTrue( shortcode_exists( Page::SHORTCODE ) );
         $page = self::factory()->post->create(
             array(
