@@ -19,9 +19,9 @@ con los pasos y las comprobaciones, está en
 - Resolver los IDs de «DOT — Consulta de dotaciones» y «DOT — Roles» por su
   nombre exacto con `list`; actualizar siempre con `--id`.
 - Antes de publicar: `pull` del estado remoto a `.local/backups/AAAA-MM-DD/`
-  (la copia para volver atrás), `diff` contra el fichero local y `push
-  --dry-run`. Si el remoto tiene ediciones que no están en el repositorio,
-  **detenerse** y preguntar.
+  (la copia para volver atrás), `npm run backup` para los datos, `diff` contra
+  el fichero local y `push --dry-run`. Si el remoto tiene ediciones que no están
+  en el repositorio, **detenerse** y preguntar.
 - Enseñar el cambio concreto y obtener la autorización de producción antes de
   `push --yes`, `add --yes` o `enable --yes`. Una revisión de código no la
   implica.

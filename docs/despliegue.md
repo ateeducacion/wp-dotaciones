@@ -57,8 +57,24 @@ La primera vez, `add … --file … --scope global --disable --dry-run`.
 
 ## 5. Copia de seguridad
 
-La copia del paso 3 (`pull`) es la vuelta atrás. Guardarla en
+La copia del paso 3 (`pull`) es la vuelta atrás del código. Guardarla en
 `.local/backups/AAAA-MM-DD/`, que no se versiona.
+
+Los datos se copian aparte, antes de cada `push --yes`:
+
+```bash
+npm run backup                           # .local/backups/<fecha y hora UTC>/settings.json
+```
+
+- Guarda las opciones `dot_*` (los centros, los ajustes de la hoja y las listas)
+  y los datos de usuario del aplicativo. Solo lee.
+- La credencial de Google se queda en el sitio. La salida la nombra en `omitted`;
+  si hubiera que reconstruir los ajustes, la administración la vuelve a pegar.
+- El sitio necesita una vez el snippet «Copia de datos (solo lectura)», que viene
+  en `node_modules/@erseco/code-snippets-client/snippets/backup.php`. Si falta, la
+  orden responde con un 404. Instalarlo es una escritura en producción y necesita
+  su propia autorización.
+- No hay orden de restauración: la copia sirve para consultar y reconstruir.
 
 ## 6. Despliegue autorizado
 

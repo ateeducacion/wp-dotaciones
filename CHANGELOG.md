@@ -10,6 +10,10 @@ en el sitio de destino se hace después.
 
 ## [Unreleased]
 
+### Añadido
+
+- `npm run backup` copia los datos del aplicativo antes de un despliegue, sin la credencial de la hoja. Usa la orden `backup` de `@erseco/code-snippets-client` 0.3.0 y un snippet de solo lectura en el sitio, que no forma parte del bundle.
+
 ## [0.0.10] — 2026-12-24
 
 ### Cambiado
