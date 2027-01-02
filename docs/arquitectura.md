@@ -32,7 +32,7 @@
 | `Source/GoogleSheetsSource.php` | JWT con OpenSSL, token, lectura de la pestaña (ADR-0006) |
 | `Repository/Store.php` | Instantánea, pendiente, registro y candado (ADR-0007) |
 | `Sync/Synchronizer.php` | El proceso completo de sincronización |
-| `Access/Capabilities.php` | Las cinco capacidades y su reparto (ADR-0009) |
+| `Access/Capabilities.php` | Las seis capacidades y su reparto (ADR-0009, ADR-0018) |
 | `Access/UserScope.php` | Centro y CEP de una persona (ADR-0010) |
 | `Access/Guard.php` | La única guarda |
 | `Access/CentreLock.php` | Nadie cambia su propio centro ni su CEP (ADR-0014) |

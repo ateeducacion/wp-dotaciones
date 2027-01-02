@@ -49,25 +49,9 @@ docs/                    ADR, SDD, requisitos, plan, guías y el análisis inici
 
 ### Anatomía de `src/Dot/`
 
-```
-src/Dot/
-├── load-order.php               El orden de carga: lo usan `bootstrap.php` y el empaquetador del kit
-├── bootstrap.php                Carga para desarrollo y tests
-├── App.php                      Engancha cada módulo, una sola vez
-├── Domain/Codes.php             Códigos de centro y de CEP (ADR-0004)
-├── Sync/Settings.php            Hoja, pestaña, programa y credencial (ADR-0006)
-├── Sync/GridParser.php          La hoja → una instantánea validada (ADR-0005)
-├── Sync/Synchronizer.php        Candado, lectura, validación, confirmación y registro
-├── Source/                      Google Sheets, CSV y la demostración inventada
-├── Repository/Store.php         La copia local en opciones sin autocarga (ADR-0007)
-├── Access/Capabilities.php      Las seis capacidades y su reparto (ADR-0009, ADR-0018)
-├── Access/UserScope.php         El centro y el CEP de una persona (ADR-0010)
-├── Access/Guard.php             La única guarda: qué centros ve cada cual
-├── Access/CentreLock.php        Nadie cambia su propio centro ni su CEP (ADR-0014)
-├── Access/Roster.php            Las listas que dan de alta a mentorías y asesorías (ADR-0016)
-├── Admin/                       Herramientas → Dotaciones y el CEP en el perfil
-└── PublicFront/                 El documento con sus pestañas (Screen), el shortcode, la sincronización y el HTML
-```
+`Domain/`, `Sync/`, `Source/`, `Repository/`, `Access/`, `Admin/` y `PublicFront/`. La tabla con cada
+fichero y su ADR está en [docs/arquitectura.md](docs/arquitectura.md#piezas). `App.php` engancha cada
+módulo una sola vez, `load-order.php` fija el orden de carga y `Access/Guard.php` es la única guarda.
 
 Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 
@@ -151,24 +135,9 @@ pase.
   inlinean en el bundle. Solo esa página, no la portada del sitio.
 - **Cambiar de perfil**: la barra de WordPress sale en el documento para la
   administración, con «DOT: Cambiar a…» (desarrollo) y el «Volver» de WPFront.
-- **Workflows:** `USE_SELFHOSTED_RUNNER=true` selecciona un runner propio
-  para los jobs que lo permiten. Los forks solo usan runners de GitHub.
-  Las acciones de terceros se fijan por SHA. `make check-kit` comprueba
-  las referencias de Composer, CI y Playground, las skills y los bundles.
-  El borrador usa el mismo commit integrado en los tres sitios.
-  `ci / test` ejecuta `make check-wp-env` con Plugin Check y `make check-scope`
-  después de provisionar y antes de medir la cobertura. `summary` exige el
-  workflow común, las comprobaciones propias y el informe PHPMD. Codecov es
-  informativo. Ningún workflow despliega.
-  En cada PR, `playground-preview.yml` deja el enlace para
-  probarlo en Playground; `capturas.yml` captura con permisos de lectura y
-  publica el artefacto, y `capturas-publicar.yml` pone la galería en la
-  descripción del PR. La publicación (`workflow_run`) y la limpieza al cerrar
-  (`limpiar-capturas.yml`) siempre usan runners aislados de GitHub y código de
-  la rama por defecto (ADR-0020). La rama `capturas` solo recibe los PNG
-  validados. El HTML se consulta en el artefacto de la ejecución de captura.
-  Los jobs que arrancan wp-env comparten grupo de concurrencia en un runner
-  propio, donde los puertos son fijos.
+- **Workflows:** las acciones de terceros se fijan por SHA y ningún workflow despliega. Qué hace
+  cada uno y en qué runner corre está en [docs/integracion-continua.md](docs/integracion-continua.md):
+  léelo antes de tocar `.github/workflows/`.
 - **Scripts de `scripts/`:** idempotentes, sin `WP_CLI`, y lanzan
   `RuntimeException` cuando algo falla.
 
